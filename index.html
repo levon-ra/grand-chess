@@ -64,6 +64,9 @@ footer button{font-size:12px;padding:6px 2px}
 .card>*{flex:none}
 .row{display:flex;gap:6px}.row>button{flex:1}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.modeGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.modeGrid button{min-height:76px;padding:10px 8px;font-size:13px;font-weight:700}
+.modeGrid small{display:block;margin-top:5px;font-size:10px;line-height:1.3;font-weight:400;color:var(--muted, #aaa)}
 .grid3 button{padding:6px 2px;font-size:11px}
 .grid3 canvas{display:block;margin:0 auto 3px;width:44px;height:44px}
 .legend{display:flex;gap:9px;align-items:center;font-size:12px}
@@ -92,7 +95,7 @@ button.on{border-color:#a4d16e;background:linear-gradient(180deg,#52743a,#3a512b
 
 body.pseudo-fullscreen{position:fixed;inset:0;width:100vw;height:100dvh;overflow:hidden;z-index:9999}body.pseudo-fullscreen #app{height:100dvh;padding-top:env(safe-area-inset-top)}body.pseudo-fullscreen header,body.pseudo-fullscreen #caps{display:none}body.pseudo-fullscreen #main{min-height:0}body.pseudo-fullscreen footer{padding-bottom:env(safe-area-inset-bottom)}
 
-/* GRAND CHESS 1.4.5 — cohesive visual pass */
+/* GRAND CHESS 1.5.0 — cohesive visual pass */
 :root{--gold:#d5b77e;--gold-bright:#f0d49a;--panel:#282521;--panel-hi:#37322b;--stroke:#665744;--ink:#171614}
 html,body{background:radial-gradient(ellipse at 50% -15%,#4a4031 0%,#24221e 40%,#141311 100%);}
 #app{background:linear-gradient(180deg,#292621,#1c1a18);}
@@ -152,7 +155,7 @@ footer button#menuBtn{background:linear-gradient(180deg,#3b4650,#252c32);border-
 </head>
 <body>
 <div id="app">
-  <header><b>GRAND CHESS. <small id="versionLabel" style="font-size:.65em;color:#d9ad57;letter-spacing:.12em">1.4.5</small></b><span id="status"></span></header>
+  <header><b>GRAND CHESS. <small id="versionLabel" style="font-size:.65em;color:#d9ad57;letter-spacing:.12em">1.5.0</small></b><span id="status"></span></header>
   <div id="caps"></div>
   <div id="main">
     <canvas id="board"></canvas>
@@ -184,7 +187,19 @@ footer button#menuBtn{background:linear-gradient(180deg,#3b4650,#252c32);border-
    Не обращается к DOM и ничего не знает о графике.
    ===================================================================== */
 'use strict';
-const SIZE = 26, CELLS = 676, WHITE = 1, BLACK = -1;
+// 1.5.0: режимы описываются централизованно; размеры — свойства режима,
+// а не настройка масштаба камеры. Большой режим сохраняет стены и старые правила.
+const GAME_MODES = Object.freeze({
+  duel:    { id:'duel', name:'Дуэль', size:12, rows:2, walls:false, description:'Компактная армия · быстрые партии' },
+  classic: { id:'classic', name:'Классика+', size:16, rows:3, walls:false, description:'Тактическая битва с расширенной армией' },
+  war:     { id:'war', name:'Война', size:20, rows:4, walls:false, description:'Большие армии и осадные войска' },
+  grand:   { id:'grand', name:'Grand Chess', size:26, rows:3, walls:true, description:'Полная армия · стены и ворота' }
+});
+let ACTIVE_MODE = 'grand';
+const MODE = () => GAME_MODES[ACTIVE_MODE] || GAME_MODES.grand;
+let SIZE = 26, CELLS = 676;
+const WHITE = 1, BLACK = -1;
+function setMode(id) { const m=GAME_MODES[id]||GAME_MODES.grand; ACTIVE_MODE=m.id; SIZE=m.size; CELLS=SIZE*SIZE; rebuildGeometry(); if (typeof rebuildPSQ === 'function') rebuildPSQ(); }
 const FILES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /* ---------- Типы фигур. 1..8 — пехота (круглые жетоны) ---------- */
@@ -242,49 +257,24 @@ const rowOf = s => (s / SIZE) | 0;
 const colOf = s => s % SIZE;
 const onBoard = (r, c) => r >= 0 && r < SIZE && c >= 0 && c < SIZE;
 const squareName = s => FILES[colOf(s)] + (rowOf(s) + 1);
-const GATE_FILES = [1,2,3,4,5, 7,8,9,10, 12,13,14,15, 17,18,19,20, 22,23,24,25]; // широкие проходы
-const GATE = Array.from({ length: SIZE }, (_, c) => GATE_FILES.includes(c));
-// Стена занимает реальные координаты доски 12–14, а не экранные ряды.
-// Любой ход, который заходит в стену или пересекает её, обязан идти по проходу.
-function open(r1, c1, r2, c2) {
-  const inWall = r => r >= 12 && r <= 14;
-  const wallTouched = inWall(r1) || inWall(r2) || ((r1 < 12 && r2 > 14) || (r1 > 14 && r2 < 12));
-  if (!wallTouched) return true;
-  // Оба столбца должны быть проходными, в том числе диагональный переход.
-  return GATE[c1] && GATE[c2];
+const GATE_FILES = [1,2,3,4,5,7,8,9,10,12,13,14,15,17,18,19,20,22,23,24,25];
+let GATE=[],RAYS=[],ADJ=[],JUMPS=[],CAV_TO=[],CAV_FROM=[];
+function open(r1,c1,r2,c2){if(!MODE().walls)return true;const a=Math.floor(SIZE/2)-1,b=a+2;const inside=r=>r>=a&&r<=b;const touched=inside(r1)||inside(r2)||(r1<a&&r2>b)||(r1>b&&r2<a);if(!touched)return true;return GATE[c1]&&GATE[c2];}
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+function rebuildGeometry(){
+ GATE=Array.from({length:SIZE},(_,c)=>!MODE().walls||GATE_FILES.some(x=>Math.round(x*(SIZE-1)/25)===c));
+ RAYS=Array(CELLS);ADJ=Array(CELLS);JUMPS=Array(CELLS);CAV_TO=Array(CELLS);CAV_FROM=Array.from({length:CELLS},()=>[]);
+ for(let s=0;s<CELLS;s++){const r=rowOf(s),c=colOf(s);RAYS[s]=DIRS.map(([dr,dc])=>{const a=[];let y=r,x=c;while(onBoard(y+dr,x+dc)&&open(y,x,y+dr,x+dc)){y+=dr;x+=dc;a.push(y*SIZE+x);}return a;});ADJ[s]=RAYS[s].filter(a=>a.length).map(a=>a[0]);JUMPS[s]=[];CAV_TO[s]=[];
+ for(const [dr,dc] of [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]]){const y=r+dr,x=c+dc;if(!onBoard(y,x))continue;const to=y*SIZE+x;JUMPS[s].push(to);const long=Math.abs(dr)===2,path=long?[[r,c],[r+dr/2,c],[y,c],[y,x]]:[[r,c],[r,c+dc/2],[r,x],[y,x]];let ok=true;for(let i=1;i<path.length;i++)if(!open(path[i-1][0],path[i-1][1],path[i][0],path[i][1]))ok=false;if(ok){CAV_TO[s].push(to);CAV_FROM[to].push(s);}}
+ }
 }
-const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-const RAYS = [], ADJ = [], JUMPS = [], CAV_TO = [], CAV_FROM = Array.from({ length: CELLS }, () => []);
-for (let s = 0; s < CELLS; s++) {
-  const r = rowOf(s), c = colOf(s);
-  RAYS[s] = DIRS.map(([dr, dc]) => { // лучи уже обрезаны стеной
-    const ray = [];
-    let y = r, x = c;
-    while (onBoard(y + dr, x + dc) && open(y, x, y + dr, x + dc)) { y += dr; x += dc; ray.push(y * SIZE + x); }
-    return ray;
-  });
-  ADJ[s] = RAYS[s].filter(a => a.length).map(a => a[0]);
-  JUMPS[s] = []; CAV_TO[s] = [];
-  for (const [dr, dc] of [[2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2]]) {
-    const y = r + dr, x = c + dc;
-    if (!onBoard(y, x)) continue;
-    const to = y * SIZE + x;
-    JUMPS[s].push(to); // конь перепрыгивает и фигуры, и стену
-    // кавалерия: сначала 2 по длинной стороне, затем 1 вбок; через стену — только в воротах
-    const long = Math.abs(dr) === 2;
-    const path = long ? [[r, c], [r + dr / 2, c], [y, c], [y, x]] : [[r, c], [r, c + dc / 2], [r, x], [y, x]];
-    let ok = true;
-    for (let i = 1; i < path.length; i++) if (!open(path[i - 1][0], path[i - 1][1], path[i][0], path[i][1])) ok = false;
-    if (ok) { CAV_TO[s].push(to); CAV_FROM[to].push(s); }
-  }
-}
-
+rebuildGeometry();
 /* ---------- Zobrist ---------- */
 let seed = 0x51f3a9c7;
 function rnd32() { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return seed >>> 0; }
-const ZP = Array.from({ length: 43 * CELLS * 4 * 2 }, rnd32);
+const ZP = Array.from({ length: 43 * 676 * 4 * 2 }, rnd32);
 const Z_TURN = [rnd32(), rnd32()];
-const ZEP = Array.from({ length: CELLS * 2 }, rnd32);
+const ZEP = Array.from({ length: 676 * 2 }, rnd32);
 const HASH_MOVED = setOf(PAWN, I_PALADIN, STORMER, KING, ROOK);
 
 /* ---------- Позиция ---------- */
@@ -298,14 +288,9 @@ class Position {
   }
   static initial() {
     const p = new Position();
-    const layout = ARMY_LAYOUTS[ARMY_LAYOUT] || ARMY_LAYOUTS.standard;
-    for (let c = 0; c < SIZE; c++) {
-      p.set(c, layout.r1[c], 0); p.set(SIZE + c, layout.r2[c], 0); p.set(2 * SIZE + c, layout.r3[c], 0);
-      let top = layout.r1[c];
-      if (c === 12 && top) top = QUEEN; // ферзь M26, король N26
-      if (c === 13 && top) top = KING;
-      p.set(25 * SIZE + c, -top, 0); p.set(24 * SIZE + c, -layout.r2[c], 0); p.set(23 * SIZE + c, -layout.r3[c], 0);
-    }
+    const base=ARMY_LAYOUTS[ARMY_LAYOUT]||ARMY_LAYOUTS.standard, off=Math.floor((26-SIZE)/2);
+    const layout={r1:base.r1.slice(off,off+SIZE),r2:base.r2.slice(off,off+SIZE),r3:base.r3.slice(off,off+SIZE)}, rows=MODE().rows, back=SIZE-1;
+    for(let c=0;c<SIZE;c++){const a=layout.r1[c]||0,b=layout.r2[c]||PAWN,d=layout.r3[c]||0;p.set(c,a,0);p.set(SIZE+c,b,0);if(rows>=3)p.set(2*SIZE+c,d,0);if(rows>=4)p.set(3*SIZE+c,[I_XBOW,I_SHIELD,SPEARMAN,STORMER][c%4],0);let top=a;if(c===Math.floor(SIZE/2)-1)top=KING;if(c===Math.floor(SIZE/2))top=QUEEN;p.set(back*SIZE+c,-(c===Math.floor(SIZE/2)-1?QUEEN:c===Math.floor(SIZE/2)?KING:top),0);p.set((back-1)*SIZE+c,-b,0);if(rows>=3)p.set((back-2)*SIZE+c,-d,0);if(rows>=4)p.set((back-3)*SIZE+c,-[I_XBOW,I_SHIELD,SPEARMAN,STORMER][c%4],0);}
     return p;
   }
   // pieces: [[поле, ±тип, флаги]]
@@ -333,8 +318,8 @@ class Position {
     const t = Math.abs(v);
     // «уже ходил» влияет на повторение только там, где от этого зависят права: пехота, король и ладьи на своих местах
     let moved = HASH_MOVED[t] ? f & F_MOVED : 0;
-    if (t === ROOK && s !== 0 && s !== 25 && s !== 650 && s !== 675) moved = 0;
-    if (t === KING && s !== (v > 0 ? 12 : 663)) moved = 0;
+    if (t === ROOK && s !== 0 && s !== SIZE-1 && s !== (SIZE-1)*SIZE && s !== CELLS-1) moved = 0;
+    if (t === KING && s !== (v > 0 ? Math.floor(SIZE/2)-1 : (SIZE-1)*SIZE+Math.floor(SIZE/2))) moved = 0;
     const state = moved | (f & F_USED);
     const i = (((v + 21) * CELLS + s) * 4 + state) * 2;
     this.h1 ^= ZP[i]; this.h2 ^= ZP[i + 1];
@@ -419,7 +404,7 @@ class Position {
   advance(out, from, to, kind, tactical) {
     const v = this.b[from], victim = this.b[to];
     if (victim * v > 0) return;
-    const promotes = PROMOTABLE[Math.abs(v)] && rowOf(to) === (v > 0 ? 25 : 0);
+    const promotes = PROMOTABLE[Math.abs(v)] && rowOf(to) === (v > 0 ? SIZE-1 : 0);
     if (tactical && !victim && !promotes) return;
     if (promotes && !(victim && this.hasSave(to))) { for (const p of PROMOTIONS) this.add(out, from, to, kind, p); }
     else this.add(out, from, to, kind);
@@ -509,9 +494,9 @@ class Position {
     return out;
   }
   castleMoves(s, out) {
-    const us = this.turn, home = us > 0 ? 12 : 25 * SIZE + 13, base = us > 0 ? 0 : 25 * SIZE;
+    const us=this.turn, center=Math.floor(SIZE/2), home=us>0?center-1:(SIZE-1)*SIZE+center, base=us>0?0:(SIZE-1)*SIZE;
     if (s !== home || this.b[s] !== us * KING || (this.f[s] & F_MOVED) || this.attacked(s, -us)) return;
-    for (const [rook, dir] of [[base, -1], [base + 25, 1]]) {
+    for (const [rook, dir] of [[base, -1], [base + SIZE-1, 1]]) {
       if (this.b[rook] !== us * ROOK || (this.f[rook] & F_MOVED)) continue;
       let clear = true;
       for (let x = s + dir; x !== rook; x += dir) if (this.b[x]) { clear = false; break; }
@@ -554,7 +539,7 @@ class Position {
       put(m.from, 0, 0);
       put(m.to, m.promo ? us * m.promo : m.piece, m.promo ? F_MOVED : flags);
       if (m.kind === CASTLE) {
-        const dir = m.to > m.from ? 1 : -1, base = rowOf(m.from) * SIZE, rook = dir > 0 ? base + 25 : base;
+        const dir = m.to > m.from ? 1 : -1, base = rowOf(m.from) * SIZE, rook = dir > 0 ? base + SIZE-1 : base;
         put(rook, 0, 0); put(m.to - dir, us * ROOK, F_MOVED);
       }
     }
@@ -631,26 +616,20 @@ const LEVELS = { easy: { depth: 1, time: 800 }, medium: { depth: 1, time: 2000 }
 
 /* Позиционные таблицы с точки зрения белых: продвижение, центр, ворота, превращение */
 const PSQ = [];
-for (let t = 1; t <= KING; t++) {
-  const table = PSQ[t] = new Int16Array(CELLS);
-  for (let s = 0; s < CELLS; s++) {
-    const r = rowOf(s), c = colOf(s);
-    const center = 12.5 - Math.abs(c - 12.5);
-    const gateDist = Math.min(...GATE_FILES.map(g => Math.abs(c - g) + (g === 12 || g === 13 ? 0 : 1)));
-    let x = 0;
-    if (t === KING) x = -r * 14 - center;
-    else if (PROMOTABLE[t]) {
-      x = r * 5 + (r > 17 ? (r - 17) * (r - 17) * 4 : 0) + center * 0.6;
-    } else {
-      const reach = Math.min(r, 17); // тяжёлые фигуры тянутся на чужую половину
-      x = reach * (t === QUEEN || t === ROOK ? 1.5 : IS_PROTECTOR[t] ? 3 : 4) + center * 1.2;
-    }
-    // перед стеной выгодно стоять напротив ворот, особенно центральных
-    if (t !== KING && r >= 6 && r <= 13) x += (6 - Math.min(gateDist, 6)) * (r - 5) * 0.7;
-    table[s] = Math.round(x);
-  }
+function rebuildPSQ(){
+ for(let t=1;t<=KING;t++){const table=PSQ[t]=new Int16Array(CELLS);for(let s=0;s<CELLS;s++){
+  const r=rowOf(s),c=colOf(s),mid=(SIZE-1)/2,center=mid-Math.abs(c-mid);
+  const gateDist=MODE().walls?Math.min(...GATE_FILES.map(g=>Math.abs(c-g*(SIZE-1)/25)+(g===12||g===13?0:1))):0;
+  let x=0;
+  if(t===KING)x=-r*(14*SIZE/26)-center;
+  else if(PROMOTABLE[t])x=r*5+(r>SIZE*0.68?(r-SIZE*0.68)**2*4:0)+center*.6;
+  else {const reach=Math.min(r,SIZE*.68);x=reach*(t===QUEEN||t===ROOK?1.5:IS_PROTECTOR[t]?3:4)+center*1.2;}
+  if(MODE().walls&&t!==KING&&r>=SIZE*.23&&r<=SIZE*.54)x+=(6-Math.min(gateDist,6))*(r-SIZE*.2)*.7;
+  table[s]=Math.round(x);
+ }}
 }
-const mirror = s => (25 - rowOf(s)) * SIZE + colOf(s);
+rebuildPSQ();
+const mirror = s => (SIZE-1-rowOf(s))*SIZE+colOf(s);
 function pieceScore(v, f, s) { // положительно — в пользу белых
   if (!v) return 0;
   const t = v > 0 ? v : -v;
@@ -810,7 +789,7 @@ function rootBonus(pos, m, before, recent) {
     x += supportScore(pos, m.to) - before;
     if (pos.inCheck()) x += 25;
     const r = rowOf(m.to), c = colOf(m.to);
-    if ((r === 12 || r === 13) && GATE[c]) x += c === 12 || c === 13 ? 14 : 9;
+    if (MODE().walls && (r === 12 || r === 13) && GATE[c]) x += c === 12 || c === 13 ? 14 : 9;
   }
   if (m.kind === CASTLE) x += 40;
   pos.unmake();
@@ -998,11 +977,11 @@ function drawPiece(g,v,x,y,size,used){
 
 /* ---------- Камера. cx, cy — точка доски (в клетках) в центре экрана ---------- */
 const cam = { cell: 30, cx: 13, cy: 20, w: 300, h: 300, flipped: false, mapOn: true };
-const viewX = s => cam.flipped ? 25 - colOf(s) : colOf(s);
-const viewY = s => cam.flipped ? rowOf(s) : 25 - rowOf(s);
+const viewX = s => cam.flipped ? SIZE-1-colOf(s) : colOf(s);
+const viewY = s => cam.flipped ? rowOf(s) : SIZE-1-rowOf(s);
 const screenX = vx => (vx - cam.cx) * cam.cell + cam.w / 2;
 const screenY = vy => (vy - cam.cy) * cam.cell + cam.h / 2;
-const minCell = () => Math.max(4, Math.min(cam.w, cam.h) / 26.9);
+const minCell = () => Math.max(4, Math.min(cam.w, cam.h) / (SIZE+0.9));
 const MAX_CELL = 480;
 function clampCamera() {
   cam.cell = Math.min(MAX_CELL, Math.max(minCell(), cam.cell));
@@ -1011,19 +990,19 @@ function clampCamera() {
     // запас по краям, чтобы закреплённые координаты не перекрывали крайние клетки
     // сверху дополнительный запас, чтобы угловые клетки можно было вывести из-под мини-карты
     const top = axis === 'cy' && cam.mapOn ? minimapRect().s + 12 : 0;
-    const low = -Math.max(0.5, 24 / cam.cell, top / cam.cell), high = 26 + Math.max(0.5, 24 / cam.cell);
-    if (2 * half >= high - low) cam[axis] = 13;
+    const pad=Math.max(0.5,24/cam.cell,top/cam.cell), low=-pad, high=SIZE+pad;
+    if (2 * half >= high - low) cam[axis] = SIZE/2;
     else cam[axis] = Math.min(high - half, Math.max(low + half, cam[axis]));
   }
 }
 function squareAt(px, py) {
   const vx = Math.floor((px - cam.w / 2) / cam.cell + cam.cx), vy = Math.floor((py - cam.h / 2) / cam.cell + cam.cy);
-  if (vx < 0 || vx > 25 || vy < 0 || vy > 25) return -1;
-  const c = cam.flipped ? 25 - vx : vx, r = cam.flipped ? vy : 25 - vy;
+  if (vx < 0 || vx >= SIZE || vy < 0 || vy >= SIZE) return -1;
+  const c = cam.flipped ? SIZE-1-vx : vx, r = cam.flipped ? vy : SIZE-1-vy;
   return r * SIZE + c;
 }
 // Если доска видна целиком, мини-карта не нужна и не должна её закрывать
-const wholeVisible = () => cam.cell * 26 <= cam.w + 2 && cam.cell * 26 <= cam.h + 2;
+const wholeVisible = () => cam.cell * SIZE <= cam.w + 2 && cam.cell * SIZE <= cam.h + 2;
 const minimapRect = () => { const s = Math.round(Math.min(130, cam.w * 0.28, cam.h * 0.35)); return { x: cam.w - s - 6, y: 6, s }; };
 
 const BOARD_THEMES = {
@@ -1040,8 +1019,8 @@ function drawScene(g, view) {
   const palette = boardTheme(settings);
   g.fillStyle = palette.grid;
   g.fillRect(0, 0, cam.w, cam.h);
-  const x0 = Math.max(0, Math.floor(cam.cx - cam.w / 2 / cell)), x1 = Math.min(25, Math.ceil(cam.cx + cam.w / 2 / cell));
-  const y0 = Math.max(0, Math.floor(cam.cy - cam.h / 2 / cell)), y1 = Math.min(25, Math.ceil(cam.cy + cam.h / 2 / cell));
+  const x0 = Math.max(0, Math.floor(cam.cx - cam.w / 2 / cell)), x1 = Math.min(SIZE-1, Math.ceil(cam.cx + cam.w / 2 / cell));
+  const y0 = Math.max(0, Math.floor(cam.cy - cam.h / 2 / cell)), y1 = Math.min(SIZE-1, Math.ceil(cam.cy + cam.h / 2 / cell));
   const X = s => screenX(viewX(s)), Y = s => screenY(viewY(s));
   const fill = (s, color) => { g.fillStyle = color; g.fillRect(X(s), Y(s), cell + 0.5, cell + 0.5); };
   const ring = (s, color, width, radius) => {
@@ -1087,9 +1066,9 @@ function drawScene(g, view) {
   // Стена занимает ровно три целых ряда сетки (12, 13, 14).
   // В проходах ничего не рисуем: под ними остаётся исходная шахматная клетка.
   const wallRows = [11, 12, 13]; // экранные ряды для board-ranks 12–14
-  for (let vy = wallRows[0]; vy <= wallRows[2]; vy++) {
-    for (let vx = 0; vx < 26; vx++) {
-      const c = cam.flipped ? 25 - vx : vx;
+  if (MODE().walls) for (let vy = wallRows[0]; vy <= wallRows[2]; vy++) {
+    for (let vx = 0; vx < SIZE; vx++) {
+      const c = cam.flipped ? SIZE-1-vx : vx;
       if (GATE[c]) continue;
       const sx = screenX(vx), sy = screenY(vy);
       // цельная тёмная плитка без рисунка, который мог бы выглядеть как отдельные ворота
@@ -1104,7 +1083,7 @@ function drawScene(g, view) {
   // Фигуры
   const moving = anim && anim.kind !== 'shot' ? anim.to : -1;
   for (let vy = y0; vy <= y1; vy++) for (let vx = x0; vx <= x1; vx++) {
-    const c = cam.flipped ? 25 - vx : vx, r = cam.flipped ? vy : 25 - vy, s = r * SIZE + c;
+    const c = cam.flipped ? SIZE-1-vx : vx, r = cam.flipped ? vy : SIZE-1-vy, s = r * SIZE + c;
     const v = pos.b[s];
     if (!v || s === moving || s === view.drag.from) continue;
     drawPiece(g, v, screenX(vx), screenY(vy), cell, pos.f[s] & F_USED);
@@ -1142,14 +1121,14 @@ function drawScene(g, view) {
   // Координаты закреплены у краёв экрана
   const fs = Math.max(8, Math.min(13, cell * 0.38));
   g.font = `600 ${fs}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const left = Math.max(0, screenX(0) - fs * 1.7), bottom = Math.min(cam.h - fs * 1.6, screenY(26));
+  const left = Math.max(0, screenX(0) - fs * 1.7), bottom = Math.min(cam.h - fs * 1.6, screenY(SIZE));
   g.fillStyle = 'rgba(25,24,22,.78)';
-  g.fillRect(left, Math.max(0, screenY(0)), fs * 1.7, Math.min(cam.h, screenY(26)) - Math.max(0, screenY(0)));
-  g.fillRect(Math.max(0, screenX(0)), bottom, Math.min(cam.w, screenX(26)) - Math.max(0, screenX(0)), fs * 1.6);
+  g.fillRect(left, Math.max(0, screenY(0)), fs * 1.7, Math.min(cam.h, screenY(SIZE)) - Math.max(0, screenY(0)));
+  g.fillRect(Math.max(0, screenX(0)), bottom, Math.min(cam.w, screenX(SIZE)) - Math.max(0, screenX(0)), fs * 1.6);
   g.fillStyle = '#e8e6e1';
   const step = cell < fs * 1.25 ? 2 : 1;
-  for (let vy = y0; vy <= y1; vy++) if (vy % step === 0) g.fillText(cam.flipped ? vy + 1 : 26 - vy, left + fs * 0.85, screenY(vy + 0.5));
-  for (let vx = x0; vx <= x1; vx++) if (vx % step === 0) g.fillText(FILES[cam.flipped ? 25 - vx : vx], screenX(vx + 0.5), bottom + fs * 0.85);
+  for (let vy = y0; vy <= y1; vy++) if (vy % step === 0) g.fillText(cam.flipped ? vy + 1 : SIZE - vy, left + fs * 0.85, screenY(vy + 0.5));
+  for (let vx = x0; vx <= x1; vx++) if (vx % step === 0) g.fillText(FILES[cam.flipped ? SIZE-1-vx : vx], screenX(vx + 0.5), bottom + fs * 0.85);
 
   if (settings.minimap && !wholeVisible()) drawMinimap(g, view);
 }
@@ -1243,20 +1222,19 @@ function drawAnimation(g, view) {
 }
 
 function drawMinimap(g, view) {
-  const { x, y, s } = minimapRect(), k = s / 26;
+  const { x, y, s } = minimapRect(), k = s / SIZE;
   g.globalAlpha = 0.93;
   g.fillStyle = '#d7bd88'; g.fillRect(x, y, s, s);
   for (const l of view.pos.list) for (const sq of l) {
     g.fillStyle = view.pos.b[sq] > 0 ? '#fff' : '#111';
     g.fillRect(x + viewX(sq) * k + k * 0.12, y + viewY(sq) * k + k * 0.12, k * 0.76, k * 0.76);
   }
-  g.fillStyle = '#806443'; for (let vx=0;vx<26;vx++) if(!GATE[cam.flipped?25-vx:vx]) g.fillRect(x+vx*k,y+12.5*k,k,3*k);
-  for(let vx=0;vx<26;vx++) if(GATE[cam.flipped?25-vx:vx]) { for(let rr=0;rr<3;rr++){g.fillStyle=((vx+rr)&1)?'#d8bd88':'#cdb17a';g.fillRect(x+vx*k,y+(12.5+rr)*k,k,k);}}
+  if(MODE().walls){const ws=SIZE/2-1;g.fillStyle='#806443';for(let vx=0;vx<SIZE;vx++)if(!GATE[cam.flipped?SIZE-1-vx:vx])g.fillRect(x+vx*k,y+ws*k,k,3*k);for(let vx=0;vx<SIZE;vx++)if(GATE[cam.flipped?SIZE-1-vx:vx])for(let rr=0;rr<3;rr++){g.fillStyle=((vx+rr)&1)?'#d8bd88':'#cdb17a';g.fillRect(x+vx*k,y+(ws+rr)*k,k,k);}}
   if (view.check >= 0) { g.fillStyle = '#e8281e'; g.fillRect(x + viewX(view.check) * k - 1, y + viewY(view.check) * k - 1, k + 2, k + 2); }
   const vw = cam.w / cam.cell, vh = cam.h / cam.cell;
   const left = Math.max(0, cam.cx - vw / 2), top = Math.max(0, cam.cy - vh / 2);
   g.strokeStyle = '#ffd22e'; g.lineWidth = 2;
-  g.strokeRect(x + left * k, y + top * k, (Math.min(26, cam.cx + vw / 2) - left) * k, (Math.min(26, cam.cy + vh / 2) - top) * k);
+  g.strokeRect(x + left * k, y + top * k, (Math.min(SIZE, cam.cx + vw / 2) - left) * k, (Math.min(SIZE, cam.cy + vh / 2) - top) * k);
   g.strokeStyle = '#222'; g.lineWidth = 1; g.strokeRect(x - 0.5, y - 0.5, s + 1, s + 1);
   g.globalAlpha = 1;
 }
@@ -1266,6 +1244,7 @@ function drawMinimap(g, view) {
    САМОПРОВЕРКА ПРАВИЛ (меню → «Самопроверка»). Использует тот же движок.
    ===================================================================== */
 function runTests() {
+  const previousMode=ACTIVE_MODE, previousLayout=ARMY_LAYOUT; setMode('grand'); ARMY_LAYOUT='standard';
   const results = [];
   const ok = (name, cond) => results.push([name, !!cond]);
   const sq = Position.sq;
@@ -1402,6 +1381,15 @@ function runTests() {
   ok('Ничья: троекратное повторение', gameStatus(p, rk).reason === 'repetition');
   while (p.stack.length) p.unmake();
   ok('Отмена всей серии ходов возвращает тот же хеш', p.key() === rk[0]);
+  const expected={duel:[12,24],classic:[16,48],war:[20,80],grand:[26,78]};
+  for(const [id,[size,count]] of Object.entries(expected)){
+    setMode(id);const q=Position.initial();
+    ok(`Режим ${GAME_MODES[id].name}: поле ${size}×${size}`,SIZE===size&&q.b.length===size*size);
+    ok(`Режим ${GAME_MODES[id].name}: стартовая армия`,q.list[0].length===count&&q.list[1].length===count);
+    ok(`Режим ${GAME_MODES[id].name}: фигуры могут ходить`,q.legalMoves().length>0);
+    ok(`Режим ${GAME_MODES[id].name}: стены ${MODE().walls?'включены':'отключены'}`,MODE().walls===(id==='grand'));
+  }
+  setMode(previousMode); ARMY_LAYOUT=previousLayout;
   return results;
 }
 </script>
@@ -1487,10 +1475,10 @@ function bestView() { // своя армия и ближайшая часть п
   const king = state.pos.king[state.side > 0 ? 0 : 1];
   cam.cell = Math.max(150, Math.min(420, Math.min(cam.w / 2.35, cam.h / 2.05)));
   cam.cx = viewX(king) + 0.5;
-  cam.cy = 26 - cam.h / cam.cell / 2 + 0.7;
+  cam.cy = SIZE - cam.h / cam.cell / 2 + 0.7;
   clampCamera(); invalidate();
 }
-function wholeBoard() { cam.cell = minCell(); cam.cx = cam.cy = 13; clampCamera(); invalidate(); }
+function wholeBoard() { cam.cell = minCell(); cam.cx = cam.cy = SIZE/2; clampCamera(); invalidate(); }
 function zoom(factor, px = cam.w / 2, py = cam.h / 2) {
   const bx = (px - cam.w / 2) / cam.cell + cam.cx, by = (py - cam.h / 2) / cam.cell + cam.cy;
   cam.cell = Math.min(MAX_CELL, Math.max(minCell(), cam.cell * factor));
@@ -1538,7 +1526,7 @@ function sound(kind) {
 function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      v: 2, side: state.side, level: state.level, settings: state.settings, armyLayout: ARMY_LAYOUT, result: state.result,
+      v: 3, mode: ACTIVE_MODE, side: state.side, level: state.level, settings: state.settings, armyLayout: ARMY_LAYOUT, result: state.result,
       moves: state.records.map(r => [r.m.from, r.m.to, r.m.kind, r.m.promo])
     }));
   } catch (e) { /* хранилище недоступно — играем без сохранения */ }
@@ -1546,7 +1534,8 @@ function save() {
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (!d || (d.v !== 1 && d.v !== 2)) return false;
+    if (!d || ![1,2,3].includes(d.v)) return false;
+    setMode(d.mode || 'grand');
     ARMY_LAYOUT = d.armyLayout && ARMY_LAYOUTS[d.armyLayout] ? d.armyLayout : (d.settings && d.settings.armyLayout && ARMY_LAYOUTS[d.settings.armyLayout] ? d.settings.armyLayout : 'standard');
     state.settings.armyLayout = ARMY_LAYOUT;
     state.side = d.side === BLACK ? BLACK : WHITE;
@@ -1786,18 +1775,19 @@ function confirmBox(title, text, yes) {
   openModal(`<h2>${title}</h2><p>${text}</p><div class="row"><button data-a="close">Нет</button><button class="primary" data-a="yes">Да</button></div>`, { yes: () => { hideModal(); yes(); } });
 }
 function newGameDialog() {
-  let side = state.side, level = state.level, layout = ARMY_LAYOUT;
+  let side = state.side, level = state.level, layout = ARMY_LAYOUT, mode = ACTIVE_MODE;
   const draw = () => openModal(
     `<h2>Новая партия</h2><h3>Ваш цвет</h3><div class="row">
     <button data-a="side" data-v="1" class="${side === 1 ? 'on' : ''}">Белые</button><button data-a="side" data-v="-1" class="${side === -1 ? 'on' : ''}">Чёрные</button></div>
     <h3>Сложность ИИ</h3><div class="row">${['easy', 'medium', 'hard'].map(l => `<button data-a="level" data-v="${l}" class="${l === level ? 'on' : ''}">${{ easy: 'Лёгкий', medium: 'Средний', hard: 'Сложный' }[l]}</button>`).join('')}</div>
-    <h3>Расстановка / размер армии</h3><div class="grid3">${Object.entries(ARMY_LAYOUTS).map(([id,v])=>`<button data-a="layout" data-v="${id}" class="${id===layout?'on':''}">${id==='compact'?'⚔️':id==='standard'?'♟️':'🏰'}<br>${v.name}</button>`).join('')}</div><p>Доска остаётся 26×26; пресеты меняют количество и расположение стартовых фигур.</p>
+    <h3>Режим игры</h3><div class="modeGrid">${Object.values(GAME_MODES).map(m=>`<button data-a="mode" data-v="${m.id}" class="${m.id===mode?'on':''}">${m.name}<br>${m.size}×${m.size}<small>${m.description}</small></button>`).join('')}</div>
     <button class="primary" data-a="start">Начать партию</button><button data-a="rules">Фигуры и правила</button>${state.started ? '<button data-a="close">Отмена</button>' : ''}`, {
       side: b => { side = +b.dataset.v; draw(); },
       level: b => { level = b.dataset.v; draw(); },
       layout: b => { layout = b.dataset.v; draw(); },
+      mode: b => { mode=b.dataset.v; draw(); },
       rules: () => rulesDialog(draw),
-      start: () => { state.side = side; state.level = level; ARMY_LAYOUT = layout; state.settings.armyLayout = layout; hideModal(); restart(); }
+      start: () => { state.side = side; state.level = level; setMode(mode); ARMY_LAYOUT = layout; state.settings.armyLayout = layout; hideModal(); restart(); }
     });
   draw();
 }
@@ -1853,7 +1843,7 @@ async function checkAppUpdate(){
     await reg.update();
     if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});toast('Обновление найдено. Перезапускаем…');return;}
     if(reg.installing){toast('Обновление загружается. Перезапусти приложение чуть позже.');return;}
-    toast('У тебя установлена последняя версия 1.4.5');
+    toast('У тебя установлена последняя версия 1.5.0');
   }catch(e){toast('Не удалось проверить обновление. Проверь интернет.');}
 }
 function menuDialog() {
@@ -1863,9 +1853,9 @@ function menuDialog() {
     <div class="row"><button data-a="draw" ${over() ? 'disabled' : ''}>Предложить ничью</button><button data-a="resign" ${over() ? 'disabled' : ''}>Сдаться</button></div>
     <h3>Настройки</h3>
     <button data-a="theme">🎨 Тема доски: ${boardTheme().name} · сменить</button>
-    <button data-a="layout">Армия: ${ARMY_LAYOUTS[ARMY_LAYOUT].name} · изменить</button>
+    <button data-a="layout">Режим: ${MODE().name} · ${SIZE}×${SIZE} · изменить</button>
     <button data-a="update">⟳ Проверить обновление приложения</button>
-    <button data-a="patch">📋 Что нового в 1.4.5</button>
+    <button data-a="patch">📋 Что нового в 1.5.0</button>
     <button data-a="sound">Звук: ${on(state.settings.sound)}</button>
     <button data-a="anim">Анимации: ${on(state.settings.animations)}</button>
     <button data-a="auras">Ауры защиты: ${{ off: 'скрыты', selected: 'выбранной фигуры', all: 'все' }[state.settings.auras]}</button>
@@ -1876,7 +1866,7 @@ function menuDialog() {
       draw: offerDraw, resign,
       theme: () => { const ids=Object.keys(BOARD_THEMES), i=ids.indexOf(state.settings.boardTheme); state.settings.boardTheme=ids[(i+1)%ids.length]; changed(); toast('Тема: '+boardTheme().name); },
       layout: () => { hideModal(); newGameDialog(); },
-      patch: () => openModal('<h2>GRAND CHESS 1.4.5</h2><p>Добавлены темы доски, варианты стартовой армии, обновлённый нижний блок управления и проверка обновлений приложения.</p><p>Следующий этап — отдельная архитектурная переработка размеров доски: движок сейчас построен строго на 26×26.</p><button class="primary" data-a="back">Назад</button>', {back:draw}),
+      patch: () => openModal('<h2>GRAND CHESS 1.5.0</h2><p>Четыре полноценных размера поля с отдельными стартовыми армиями и геометрией.</p><p>Добавлены четыре размера поля: 12×12, 16×16, 20×20 и 26×26.</p><button class="primary" data-a="back">Назад</button>', {back:draw}),
       update: checkAppUpdate,
       sound: () => { state.settings.sound = !state.settings.sound; unlockAudio(); changed(); },
       anim: () => { state.settings.animations = !state.settings.animations; changed(); },
@@ -1912,7 +1902,7 @@ const local = e => { const r = canvas.getBoundingClientRect(); return { x: e.cli
 function inMinimap(p) { const m = minimapRect(); return state.settings.minimap && !wholeVisible() && p.x >= m.x && p.x <= m.x + m.s && p.y >= m.y && p.y <= m.y + m.s; }
 function jump(p) {
   const m = minimapRect();
-  cam.cx = (p.x - m.x) / m.s * 26; cam.cy = (p.y - m.y) / m.s * 26;
+  cam.cx = (p.x - m.x) / m.s * SIZE; cam.cy = (p.y - m.y) / m.s * SIZE;
   if (cam.cell < 100) cam.cell = 150;
   clampCamera(); invalidate();
 }

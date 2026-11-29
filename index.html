@@ -134,11 +134,20 @@ footer button#menuBtn{background:linear-gradient(180deg,#3b4650,#252c32);border-
 .card button{min-height:42px}
 @media(min-width:900px){footer{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}footer button{font-size:13px}#tools{grid-template-columns:1fr}}
 
+/* 1.4.1 hotfix: robust mobile layout so canvas always gets remaining viewport height */
+@media(max-width:899px){
+  #app{display:flex;flex-direction:column;height:100dvh;min-height:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  header,#caps,#tools,#info,footer{flex:0 0 auto}
+  #main{flex:1 1 0;min-height:0;height:auto;width:100%}
+  #board{width:100%;height:100%}
+  #tools{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+  footer{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));}
+}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><b>GRAND CHESS. <small id="versionLabel" style="font-size:.65em;color:#d9ad57;letter-spacing:.12em">1.4.0</small></b><span id="status"></span></header>
+  <header><b>GRAND CHESS. <small id="versionLabel" style="font-size:.65em;color:#d9ad57;letter-spacing:.12em">1.4.1</small></b><span id="status"></span></header>
   <div id="caps"></div>
   <div id="main">
     <canvas id="board"></canvas>
@@ -1830,7 +1839,7 @@ async function checkAppUpdate(){
     await reg.update();
     if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});toast('Обновление найдено. Перезапускаем…');return;}
     if(reg.installing){toast('Обновление загружается. Перезапусти приложение чуть позже.');return;}
-    toast('У тебя установлена последняя версия 1.4.0');
+    toast('У тебя установлена последняя версия 1.4.1');
   }catch(e){toast('Не удалось проверить обновление. Проверь интернет.');}
 }
 function menuDialog() {
@@ -1853,7 +1862,7 @@ function menuDialog() {
       draw: offerDraw, resign,
       theme: () => { const ids=Object.keys(BOARD_THEMES), i=ids.indexOf(state.settings.boardTheme); state.settings.boardTheme=ids[(i+1)%ids.length]; changed(); toast('Тема: '+boardTheme().name); },
       layout: () => { hideModal(); newGameDialog(); },
-      patch: () => openModal('<h2>GRAND CHESS 1.4.0</h2><p>Добавлены темы доски, варианты стартовой армии, обновлённый нижний блок управления и проверка обновлений приложения.</p><p>Следующий этап — отдельная архитектурная переработка размеров доски: движок сейчас построен строго на 26×26.</p><button class="primary" data-a="back">Назад</button>', {back:draw}),
+      patch: () => openModal('<h2>GRAND CHESS 1.4.1</h2><p>Исправлено исчезновение игрового поля на мобильных экранах. Добавлены темы доски, варианты стартовой армии, обновлённый нижний блок управления и проверка обновлений приложения.</p><p>Следующий этап — отдельная архитектурная переработка размеров доски: движок сейчас построен строго на 26×26.</p><button class="primary" data-a="back">Назад</button>', {back:draw}),
       update: checkAppUpdate,
       sound: () => { state.settings.sound = !state.settings.sound; unlockAudio(); changed(); },
       anim: () => { state.settings.animations = !state.settings.animations; changed(); },

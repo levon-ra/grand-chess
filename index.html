@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#262421">
+<link rel="manifest" href="./manifest.webmanifest">
 <title>GRAND CHESS 26</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -91,7 +92,7 @@ button.on{border-color:#a4d16e;background:linear-gradient(180deg,#52743a,#3a512b
 
 body.pseudo-fullscreen{position:fixed;inset:0;width:100vw;height:100dvh;overflow:hidden;z-index:9999}body.pseudo-fullscreen #app{height:100dvh;padding-top:env(safe-area-inset-top)}body.pseudo-fullscreen header,body.pseudo-fullscreen #caps{display:none}body.pseudo-fullscreen #main{min-height:0}body.pseudo-fullscreen footer{padding-bottom:env(safe-area-inset-bottom)}
 
-/* GRAND CHESS 1.3.1 — cohesive visual pass */
+/* GRAND CHESS 1.4.0 — cohesive visual pass */
 :root{--gold:#d5b77e;--gold-bright:#f0d49a;--panel:#282521;--panel-hi:#37322b;--stroke:#665744;--ink:#171614}
 html,body{background:radial-gradient(ellipse at 50% -15%,#4a4031 0%,#24221e 40%,#141311 100%);}
 #app{background:linear-gradient(180deg,#292621,#1c1a18);}
@@ -118,11 +119,26 @@ button.on{color:#f4dfb2;border-color:#c9a56d;background:linear-gradient(180deg,#
 @media(max-width:899px){header{padding:10px 12px}#caps{font-size:clamp(11px,3vw,13px)}footer button{padding:5px 1px}#tools button{border-radius:13px}}
 @media(min-width:900px){#tools button{border-radius:13px}#side{background:linear-gradient(180deg,#272420,#1d1b19);border-left:1px solid #514332}footer{padding:9px}}
 
+
+/* GRAND CHESS 1.4 — mobile command deck */
+#app{grid-template-rows:auto auto minmax(0,1fr) auto auto auto}
+footer{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:8px 7px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#211f1c,#141311);border-top:1px solid #8a7251;box-shadow:0 -8px 24px #0005}
+footer button{min-height:44px;padding:4px 1px;border-radius:13px;font-size:clamp(10px,2.8vw,13px);line-height:1.12;white-space:normal;background:linear-gradient(180deg,#4a4236,#292521);border:1px solid #78644a;box-shadow:0 3px 8px #0005}
+footer button#newBtn{background:linear-gradient(180deg,#b79b68,#715936);border-color:#e0c18a;color:#fff4db}
+footer button#menuBtn{background:linear-gradient(180deg,#3b4650,#252c32);border-color:#667e8f}
+#tools{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:5px 6px 0}
+#tools button{min-width:0;height:38px;min-height:38px;font-size:17px;border-radius:10px}
+#info{height:clamp(42px,6vh,60px);font-size:11px}
+.theme-swatch{display:inline-block;width:28px;height:28px;border-radius:7px;border:2px solid #ffffff50;vertical-align:middle;margin-right:6px}
+.theme-choice{display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left}
+.card button{min-height:42px}
+@media(min-width:900px){footer{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}footer button{font-size:13px}#tools{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
 <div id="app">
-  <header><b>GRAND CHESS. <small style="font-size:.65em;color:#d9ad57;letter-spacing:.12em">1.3.1</small></b><span id="status"></span></header>
+  <header><b>GRAND CHESS. <small id="versionLabel" style="font-size:.65em;color:#d9ad57;letter-spacing:.12em">1.4.0</small></b><span id="status"></span></header>
   <div id="caps"></div>
   <div id="main">
     <canvas id="board"></canvas>
@@ -195,6 +211,17 @@ const code = { P: PAWN, H: I_PALADIN, X: I_XBOW, S: I_SHIELD, C: I_CAVALRY, K: S
 const row = s => s.split(' ').map(c => code[c]);
 const ROW2 = row('P H X S C K D A H X S C P P C S X H A D K C S X H P');
 const ROW3 = row('C S H P X A K H S D C X P P X C D S K A H X P S C H');
+let ARMY_LAYOUT = 'standard';
+const ARMY_LAYOUTS = {
+  compact: {name:'Компактная армия',r1:ROW1.slice(),r2:ROW2.slice(),r3:Array(SIZE).fill(0)},
+  standard: {name:'Стандартная армия',r1:ROW1.slice(),r2:ROW2.slice(),r3:ROW3.slice()},
+  siege: {name:'Осадная армия',r1:ROW1.slice(),r2:ROW2.slice(),r3:ROW3.slice()}
+};
+// Presets alter the initial deployment while retaining a 26×26 rules board.
+ARMY_LAYOUTS.compact.r1 = ROW1.map((t,c)=>[0,2,4,6,8,10,12,13,15,17,19,21,23,25].includes(c)?t:0);
+ARMY_LAYOUTS.compact.r2 = ROW2.map((t,c)=>[1,3,5,7,9,11,14,16,18,20,22,24].includes(c)?t:0);
+ARMY_LAYOUTS.siege.r3 = ROW3.map((t,c)=>[3,4,5,8,9,10,15,16,17,20,21,22].includes(c)?t:0);
+ARMY_LAYOUTS.siege.r2 = ROW2.map((t,c)=>[0,1,2,5,6,7,10,11,14,15,18,19,22,23,24,25].includes(c)?t:0);
 
 /* ---------- Геометрия и стена ---------- */
 const rowOf = s => (s / SIZE) | 0;
@@ -257,12 +284,13 @@ class Position {
   }
   static initial() {
     const p = new Position();
+    const layout = ARMY_LAYOUTS[ARMY_LAYOUT] || ARMY_LAYOUTS.standard;
     for (let c = 0; c < SIZE; c++) {
-      p.set(c, ROW1[c], 0); p.set(SIZE + c, ROW2[c], 0); p.set(2 * SIZE + c, ROW3[c], 0);
-      let top = ROW1[c];
-      if (c === 12) top = QUEEN; // у чёрных король и ферзь меняются местами: ферзь M26, король N26
-      if (c === 13) top = KING;
-      p.set(25 * SIZE + c, -top, 0); p.set(24 * SIZE + c, -ROW2[c], 0); p.set(23 * SIZE + c, -ROW3[c], 0);
+      p.set(c, layout.r1[c], 0); p.set(SIZE + c, layout.r2[c], 0); p.set(2 * SIZE + c, layout.r3[c], 0);
+      let top = layout.r1[c];
+      if (c === 12 && top) top = QUEEN; // ферзь M26, король N26
+      if (c === 13 && top) top = KING;
+      p.set(25 * SIZE + c, -top, 0); p.set(24 * SIZE + c, -layout.r2[c], 0); p.set(23 * SIZE + c, -layout.r3[c], 0);
     }
     return p;
   }
@@ -984,11 +1012,19 @@ function squareAt(px, py) {
 const wholeVisible = () => cam.cell * 26 <= cam.w + 2 && cam.cell * 26 <= cam.h + 2;
 const minimapRect = () => { const s = Math.round(Math.min(130, cam.w * 0.28, cam.h * 0.35)); return { x: cam.w - s - 6, y: 6, s }; };
 
+const BOARD_THEMES = {
+ classic:{name:'Классика',light:'#e5c992',dark:'#c5a36d',wall:'#34312e',grid:'#171615',accent:'#d5b77e'},
+ emerald:{name:'Изумруд',light:'#d7e4c1',dark:'#75966b',wall:'#263b31',grid:'#15251e',accent:'#b5d28d'},
+ ocean:{name:'Океан',light:'#d3e2e8',dark:'#7299b4',wall:'#263744',grid:'#17232c',accent:'#9dc5e2'},
+ rose:{name:'Розовый мрамор',light:'#f0d7d9',dark:'#bd8c9b',wall:'#49323c',grid:'#241923',accent:'#e4b2c2'}
+};
+function boardTheme(){return BOARD_THEMES[state.settings.boardTheme]||BOARD_THEMES.classic;}
 /* ---------- Отрисовка кадра ---------- */
 function drawScene(g, view) {
   const { pos, selected, moves, last, anim, now, settings } = view;
   const cell = cam.cell;
-  g.fillStyle = '#1b1a18';
+  const palette = boardTheme();
+  g.fillStyle = palette.grid;
   g.fillRect(0, 0, cam.w, cam.h);
   const x0 = Math.max(0, Math.floor(cam.cx - cam.w / 2 / cell)), x1 = Math.min(25, Math.ceil(cam.cx + cam.w / 2 / cell));
   const y0 = Math.max(0, Math.floor(cam.cy - cam.h / 2 / cell)), y1 = Math.min(25, Math.ceil(cam.cy + cam.h / 2 / cell));
@@ -999,7 +1035,7 @@ function drawScene(g, view) {
     g.lineWidth = width; g.strokeStyle = color; g.stroke();
   };
   for (let vy = y0; vy <= y1; vy++) for (let vx = x0; vx <= x1; vx++) {
-    g.fillStyle = (vx + vy) % 2 ? '#c5a36d' : '#e5c992';
+    g.fillStyle = (vx + vy) % 2 ? palette.dark : palette.light;
     g.fillRect(screenX(vx), screenY(vy), cell + 0.5, cell + 0.5);
   }
   if (last) { fill(last.from, 'rgba(255,235,59,.5)'); fill(last.to, 'rgba(255,235,59,.5)'); }
@@ -1043,9 +1079,9 @@ function drawScene(g, view) {
       if (GATE[c]) continue;
       const sx = screenX(vx), sy = screenY(vy);
       // цельная тёмная плитка без рисунка, который мог бы выглядеть как отдельные ворота
-      g.fillStyle = '#34312e';
+      g.fillStyle = palette.wall;
       g.fillRect(sx, sy, cell, cell);
-      g.strokeStyle = '#171615';
+      g.strokeStyle = palette.grid;
       g.lineWidth = Math.max(1, cell * .045);
       g.strokeRect(sx + g.lineWidth/2, sy + g.lineWidth/2, cell-g.lineWidth, cell-g.lineWidth);
     }
@@ -1392,7 +1428,7 @@ const RULES = [null,
 
 const state = {
   side: WHITE, level: 'medium',
-  settings: { sound: true, animations: true, auras: 'selected', minimap: true, followAI: false },
+  settings: { sound: true, animations: true, auras: 'selected', minimap: true, followAI: false, boardTheme: 'classic', armyLayout: 'standard' },
   pos: Position.initial(), keys: [], records: [], status: null, result: null,
   selected: -1, moves: [], anim: null, drag: { from: -1, x: 0, y: 0 },
   thinking: false, busy: false, token: 0, cameraMode: false, started: false
@@ -1479,7 +1515,7 @@ function sound(kind) {
 function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      v: 1, side: state.side, level: state.level, settings: state.settings, result: state.result,
+      v: 2, side: state.side, level: state.level, settings: state.settings, armyLayout: ARMY_LAYOUT, result: state.result,
       moves: state.records.map(r => [r.m.from, r.m.to, r.m.kind, r.m.promo])
     }));
   } catch (e) { /* хранилище недоступно — играем без сохранения */ }
@@ -1487,7 +1523,9 @@ function save() {
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (!d || d.v !== 1) return false;
+    if (!d || (d.v !== 1 && d.v !== 2)) return false;
+    ARMY_LAYOUT = d.armyLayout && ARMY_LAYOUTS[d.armyLayout] ? d.armyLayout : (d.settings && d.settings.armyLayout && ARMY_LAYOUTS[d.settings.armyLayout] ? d.settings.armyLayout : 'standard');
+    state.settings.armyLayout = ARMY_LAYOUT;
     state.side = d.side === BLACK ? BLACK : WHITE;
     state.level = LEVEL_NAMES[d.level] ? d.level : 'medium';
     Object.assign(state.settings, d.settings);
@@ -1725,16 +1763,18 @@ function confirmBox(title, text, yes) {
   openModal(`<h2>${title}</h2><p>${text}</p><div class="row"><button data-a="close">Нет</button><button class="primary" data-a="yes">Да</button></div>`, { yes: () => { hideModal(); yes(); } });
 }
 function newGameDialog() {
-  let side = state.side, level = state.level;
+  let side = state.side, level = state.level, layout = ARMY_LAYOUT;
   const draw = () => openModal(
     `<h2>Новая партия</h2><h3>Ваш цвет</h3><div class="row">
     <button data-a="side" data-v="1" class="${side === 1 ? 'on' : ''}">Белые</button><button data-a="side" data-v="-1" class="${side === -1 ? 'on' : ''}">Чёрные</button></div>
     <h3>Сложность ИИ</h3><div class="row">${['easy', 'medium', 'hard'].map(l => `<button data-a="level" data-v="${l}" class="${l === level ? 'on' : ''}">${{ easy: 'Лёгкий', medium: 'Средний', hard: 'Сложный' }[l]}</button>`).join('')}</div>
+    <h3>Расстановка / размер армии</h3><div class="grid3">${Object.entries(ARMY_LAYOUTS).map(([id,v])=>`<button data-a="layout" data-v="${id}" class="${id===layout?'on':''}">${id==='compact'?'⚔️':id==='standard'?'♟️':'🏰'}<br>${v.name}</button>`).join('')}</div><p>Доска остаётся 26×26; пресеты меняют количество и расположение стартовых фигур.</p>
     <button class="primary" data-a="start">Начать партию</button><button data-a="rules">Фигуры и правила</button>${state.started ? '<button data-a="close">Отмена</button>' : ''}`, {
       side: b => { side = +b.dataset.v; draw(); },
       level: b => { level = b.dataset.v; draw(); },
+      layout: b => { layout = b.dataset.v; draw(); },
       rules: () => rulesDialog(draw),
-      start: () => { state.side = side; state.level = level; hideModal(); restart(); }
+      start: () => { state.side = side; state.level = level; ARMY_LAYOUT = layout; state.settings.armyLayout = layout; hideModal(); restart(); }
     });
   draw();
 }
@@ -1780,12 +1820,29 @@ function showResult() {
     new: newGameDialog, again: () => { hideModal(); restart(); }, undo: () => { hideModal(); undo(); }
   });
 }
+async function checkAppUpdate(){
+  hideModal();
+  if(!('serviceWorker' in navigator)){toast('Обновление доступно только в установленной PWA');return;}
+  try{
+    const reg=await navigator.serviceWorker.getRegistration('./');
+    if(!reg){toast('Service Worker не найден');return;}
+    toast('Проверяем обновления…');
+    await reg.update();
+    if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});toast('Обновление найдено. Перезапускаем…');return;}
+    if(reg.installing){toast('Обновление загружается. Перезапусти приложение чуть позже.');return;}
+    toast('У тебя установлена последняя версия 1.4.0');
+  }catch(e){toast('Не удалось проверить обновление. Проверь интернет.');}
+}
 function menuDialog() {
   const on = v => v ? 'вкл' : 'выкл';
   const draw = () => openModal(
     `<h2>Меню</h2><button class="primary" data-a="close">Продолжить</button>
     <div class="row"><button data-a="draw" ${over() ? 'disabled' : ''}>Предложить ничью</button><button data-a="resign" ${over() ? 'disabled' : ''}>Сдаться</button></div>
     <h3>Настройки</h3>
+    <button data-a="theme">🎨 Тема доски: ${boardTheme().name} · сменить</button>
+    <button data-a="layout">Армия: ${ARMY_LAYOUTS[ARMY_LAYOUT].name} · изменить</button>
+    <button data-a="update">⟳ Проверить обновление приложения</button>
+    <button data-a="patch">📋 Что нового в 1.4.0</button>
     <button data-a="sound">Звук: ${on(state.settings.sound)}</button>
     <button data-a="anim">Анимации: ${on(state.settings.animations)}</button>
     <button data-a="auras">Ауры защиты: ${{ off: 'скрыты', selected: 'выбранной фигуры', all: 'все' }[state.settings.auras]}</button>
@@ -1794,6 +1851,10 @@ function menuDialog() {
     <h3>Справка</h3>
     <button data-a="rules">Фигуры и правила</button><button data-a="tests">Самопроверка правил</button>`, {
       draw: offerDraw, resign,
+      theme: () => { const ids=Object.keys(BOARD_THEMES), i=ids.indexOf(state.settings.boardTheme); state.settings.boardTheme=ids[(i+1)%ids.length]; changed(); toast('Тема: '+boardTheme().name); },
+      layout: () => { hideModal(); newGameDialog(); },
+      patch: () => openModal('<h2>GRAND CHESS 1.4.0</h2><p>Добавлены темы доски, варианты стартовой армии, обновлённый нижний блок управления и проверка обновлений приложения.</p><p>Следующий этап — отдельная архитектурная переработка размеров доски: движок сейчас построен строго на 26×26.</p><button class="primary" data-a="back">Назад</button>', {back:draw}),
+      update: checkAppUpdate,
       sound: () => { state.settings.sound = !state.settings.sound; unlockAudio(); changed(); },
       anim: () => { state.settings.animations = !state.settings.animations; changed(); },
       auras: () => { state.settings.auras = { off: 'selected', selected: 'all', all: 'off' }[state.settings.auras]; changed(); },
@@ -1938,7 +1999,7 @@ document.addEventListener('fullscreenchange', () => {
 
 function init() {
   const restored = load();
-  if (!restored) reset();
+  if (!restored) { ARMY_LAYOUT = state.settings.armyLayout || 'standard'; reset(); }
   state.started = restored;
   cam.flipped = state.side === BLACK;
   $('zoomIn').onclick = () => zoom(1.3);
@@ -1970,10 +2031,10 @@ function init() {
 init();
 })();
 </script>
-
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').then(reg => reg.update()).catch(()=>{}));
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!window.__gcSwReloaded) { window.__gcSwReloaded=true; location.reload(); } });
 }
 </script>
 </body>

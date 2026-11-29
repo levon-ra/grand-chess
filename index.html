@@ -287,7 +287,8 @@ const onBoard = (r, c) => r >= 0 && r < SIZE && c >= 0 && c < SIZE;
 const squareName = s => FILES[colOf(s)] + (rowOf(s) + 1);
 const GATE_FILES = [1,2,3,4,5,7,8,9,10,12,13,14,15,17,18,19,20,22,23,24,25];
 let GATE=[],RAYS=[],ADJ=[],JUMPS=[],CAV_TO=[],CAV_FROM=[];
-function open(r1,c1,r2,c2){if(!MODE().walls)return true;const a=Math.floor(SIZE/2)-1,b=a+2;const inside=r=>r>=a&&r<=b;const crossed=(r1<=b&&r2>=a)||(r2<=b&&r1>=a);if(!crossed)return true;const normal=GATE[c1]&&GATE[c2];const side=!!(state.settings&&state.settings.sidePassages)&&((c1<=2&&c2<=2)||(c1>=SIZE-3&&c2>=SIZE-3));return normal||side;}
+let SIDE_PASSAGES_ENABLED=false;
+function open(r1,c1,r2,c2){if(!MODE().walls)return true;const a=Math.floor(SIZE/2)-1,b=a+2;const inside=r=>r>=a&&r<=b;const crossed=(r1<=b&&r2>=a)||(r2<=b&&r1>=a);if(!crossed)return true;const normal=GATE[c1]&&GATE[c2];const side=SIDE_PASSAGES_ENABLED&&((c1<=2&&c2<=2)||(c1>=SIZE-3&&c2>=SIZE-3));return normal||side;}
 const DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 function rebuildGeometry(){
  GATE=Array.from({length:SIZE},(_,c)=>!MODE().walls||GATE_FILES.some(x=>Math.round(x*(SIZE-1)/25)===c));
@@ -1512,6 +1513,7 @@ const RULES = [null,
 const state = {
   side: WHITE, level: 'medium',
   settings: { sound: true, animations: true, auras: 'selected', minimap: true, followAI: false, boardTheme: 'classic', pieceStyle: 'classic', uiTheme: 'medieval', armyLayout: 'standard', sidePassages: false },
+  // side-passage flag is mirrored globally because geometry is initialized before state.
   pos: Position.initial(), keys: [], records: [], status: null, result: null,
   selected: -1, moves: [], anim: null, drag: { from: -1, x: 0, y: 0 },
   thinking: false, busy: false, token: 0, cameraMode: false, started: false
@@ -1954,7 +1956,7 @@ function menuDialog() {
       skin: () => { const ids=Object.keys(UI_THEMES),i=ids.indexOf(state.settings.uiTheme||'medieval');state.settings.uiTheme=ids[(i+1)%ids.length];applyVisualSettings();changed();toast('Интерфейс: '+UI_THEMES[state.settings.uiTheme]); },
 
       layout: () => { hideModal(); newGameDialog(); },
-      passages: () => { state.settings.sidePassages=!state.settings.sidePassages; changed(); toast(state.settings.sidePassages?'Открыты боковые проходы (по 3 клетки)':'Боковые проходы закрыты'); },
+      passages: () => { state.settings.sidePassages=!state.settings.sidePassages; SIDE_PASSAGES_ENABLED=state.settings.sidePassages; changed(); toast(state.settings.sidePassages?'Открыты боковые проходы (по 3 клетки)':'Боковые проходы закрыты'); },
       patch: () => openModal('<h2>GRAND CHESS 1.6.0</h2><p>Три набора оформления фигур с аккуратной пиксельной отрисовкой.</p><p>Четыре темы интерфейса: Medieval Dark, Royal Parchment, Obsidian и Emerald Kingdom.</p><p>Настройки сохраняются между запусками.</p><button class="primary" data-a="back">Назад</button>', {back:draw}),
       update: checkAppUpdate,
       sound: () => { state.settings.sound = !state.settings.sound; unlockAudio(); changed(); },
@@ -2101,6 +2103,7 @@ document.addEventListener('fullscreenchange', () => {
 
 function init() {
   const restored = load();
+  SIDE_PASSAGES_ENABLED=!!state.settings.sidePassages;
   applyVisualSettings();
   if (!restored) { ARMY_LAYOUT = state.settings.armyLayout || 'standard'; reset(); }
   state.started = restored;

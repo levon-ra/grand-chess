@@ -1,0 +1,1980 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#262421">
+<title>GRAND CHESS 26</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#262421;color:#eae8e4;font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+button{font:inherit;color:#eae8e4;background:linear-gradient(180deg,#45413c,#35322f);border:1px solid #5b554d;border-radius:9px;min-height:40px;padding:8px 10px;cursor:pointer;touch-action:manipulation;box-shadow:0 2px 4px #0003}
+button:active{filter:brightness(1.25)}
+button:disabled{opacity:.4}
+button.primary{background:linear-gradient(180deg,#8fc75a,#689a38);color:#fff;font-weight:700;border-color:#a2d16d}
+button.on{box-shadow:inset 0 0 0 2px #81b64c;color:#b8e08a}
+#app{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:10px;padding:9px 12px;min-width:0;background:linear-gradient(180deg,#302d29,#242220);border-bottom:1px solid #49433a}
+header b{font-size:15px;letter-spacing:.13em;white-space:nowrap;color:#f2e7d2;text-shadow:0 1px 8px #0006}
+#status{flex:1;text-align:right;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status.alert{color:#ff7b6b}
+#status.thinking{color:#e6c15a}
+#caps{padding:0 10px 3px;font-size:11px;color:#a8a5a0;min-width:0}
+#caps div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr}
+#main{position:relative;min-height:0;overflow:hidden;background:#1b1a18;border:1px solid #3e3933}
+#board{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#tools{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;padding:5px 6px 0}
+#tools button{height:40px;min-height:40px;padding:0;font-size:17px;border:1px solid #615a51;background:#383430}
+#tools button.on{background:#81b64c;color:#fff}
+#toast{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:rgba(20,19,18,.92);padding:7px 12px;border-radius:8px;max-width:92%;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s;z-index:2}
+#toast.show{opacity:1}
+#info{padding:6px 11px;font-size:12px;height:54px;overflow-y:auto;color:#d0cbc3;background:#302d29;border-top:1px solid #454039}
+#info b{color:#fff}
+footer{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:7px 7px calc(7px + env(safe-area-inset-bottom));background:#292623;border-top:1px solid #464039}
+footer button{font-size:12px;padding:6px 2px}
+#side{display:none}
+.moves{font-size:12px;display:grid;grid-template-columns:3em minmax(0,1fr) minmax(0,1fr);column-gap:6px;row-gap:2px;color:#d8d5d0;font-variant-numeric:tabular-nums;align-content:start}
+.moves i{font-style:normal;color:#87847f}
+@media (min-width:900px){
+  #app{grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto minmax(0,1fr) auto}
+  header{grid-column:1/3}
+  #main{grid-column:1;grid-row:2/4}
+  #caps{grid-column:2;grid-row:2;align-self:start;padding:8px 10px;z-index:1}
+  #caps div{white-space:normal}
+  #side{display:block;grid-column:2;grid-row:2;margin-top:110px;overflow-y:auto;padding:0 10px}
+  #info{display:none}
+  footer{grid-column:2;grid-row:3;grid-template-columns:repeat(3,1fr)}
+  #historyBtn{display:none}
+  #hover{display:block}
+  #tools{grid-column:1;grid-row:2/4;align-self:end;justify-self:end;display:flex;flex-direction:column;padding:6px;z-index:1}
+  #tools button{width:40px;background:rgba(38,36,33,.92)}
+}
+#hover{display:none;position:absolute;left:30px;bottom:30px;max-width:420px;background:rgba(20,19,18,.92);padding:8px 12px;border-radius:8px;font-size:12px;pointer-events:none}
+#hover:empty{display:none}
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:14px}
+.overlay[hidden]{display:none}
+.card{width:100%;max-width:420px;max-height:92vh;max-height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#312e2b;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:9px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.card h2{font-size:20px;text-align:center}
+.card h3{font-size:11px;color:#a8a5a0;text-transform:uppercase;letter-spacing:.08em}
+.card p{color:#c9c6c1;text-align:center}
+.card>*{flex:none}
+.row{display:flex;gap:6px}.row>button{flex:1}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.grid3 button{padding:6px 2px;font-size:11px}
+.grid3 canvas{display:block;margin:0 auto 3px;width:44px;height:44px}
+.legend{display:flex;gap:9px;align-items:center;font-size:12px}
+.legend canvas{width:36px;height:36px;flex:none}
+.test{font-size:12px}.test.bad{color:#ff7b6b}
+
+/* 1.2.2 interface polish */
+:root{color-scheme:dark}
+body{background:#141311;color:#eee8df}
+#app{background:#211f1c}
+header{padding:11px 14px;background:linear-gradient(135deg,#24221f,#37312a 70%,#24211e);border-bottom:1px solid #5b4b36;box-shadow:0 3px 14px #0005}
+header b{font-size:16px;letter-spacing:.15em}
+#status{margin-left:auto;font-size:12px;color:#c9b99d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button{border:1px solid #65594b;background:linear-gradient(180deg,#49443d,#302d29);border-radius:11px;transition:filter .12s,transform .12s,border-color .12s;box-shadow:0 3px 8px #0003}
+button:hover{filter:brightness(1.12);border-color:#9c8767}
+button:active{transform:translateY(1px);filter:brightness(1.2)}
+button.primary{background:linear-gradient(180deg,#9ac968,#5c8c35);border-color:#a7d27b;box-shadow:0 3px 12px #547d2d55}
+button.on{border-color:#a4d16e;background:linear-gradient(180deg,#52743a,#3a512b);box-shadow:inset 0 0 0 1px #a0ce67}
+#main{border:1px solid #5b5042;border-radius:5px;box-shadow:inset 0 0 0 1px #0005}
+#tools button{border-radius:10px;background:rgba(38,35,31,.94);box-shadow:0 3px 9px #0005}
+#info,footer{background:linear-gradient(180deg,#302c27,#24221f);border-color:#51483d}
+#caps{color:#c6bba9}
+.card{background:linear-gradient(160deg,#38332d,#282522);border:1px solid #665747;box-shadow:0 24px 70px #0009}
+.card h2{color:#f3e5cd}
+@media(max-width:899px){header{padding:9px 11px}footer{gap:5px}footer button{border-radius:9px;min-height:38px}}
+
+body.pseudo-fullscreen{position:fixed;inset:0;width:100vw;height:100dvh;overflow:hidden;z-index:9999}body.pseudo-fullscreen #app{height:100dvh;padding-top:env(safe-area-inset-top)}body.pseudo-fullscreen header,body.pseudo-fullscreen #caps{display:none}body.pseudo-fullscreen #main{min-height:0}body.pseudo-fullscreen footer{padding-bottom:env(safe-area-inset-bottom)}
+
+/* GRAND CHESS 1.3.1 — cohesive visual pass */
+:root{--gold:#d5b77e;--gold-bright:#f0d49a;--panel:#282521;--panel-hi:#37322b;--stroke:#665744;--ink:#171614}
+html,body{background:radial-gradient(ellipse at 50% -15%,#4a4031 0%,#24221e 40%,#141311 100%);}
+#app{background:linear-gradient(180deg,#292621,#1c1a18);}
+header{min-height:48px;padding:12px 15px;background:linear-gradient(110deg,#201e1b 0%,#3a332a 58%,#24211e 100%);border-bottom:1px solid #806b4b;box-shadow:0 5px 16px #0005}
+header b{font-size:clamp(15px,2.4vw,20px);letter-spacing:.18em;color:#f2e6d0}
+#status{font-size:clamp(11px,2vw,14px);color:#e0c99f}
+#caps{padding:5px 11px 6px;color:#c5b9a6;background:linear-gradient(180deg,#282521,#211f1c);font-size:12px;border-bottom:1px solid #494034}
+#main{background:#171614;border:1px solid #776348;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px #0008,0 4px 14px #0004}
+#board{outline:none}
+#tools{gap:6px;padding:6px 8px 0}
+#tools button{height:clamp(40px,6vh,52px);min-height:40px;border-radius:12px;border:1px solid #75644e;background:linear-gradient(180deg,#403a32,#272421);color:#eee2cd;font-size:clamp(16px,3vw,21px);box-shadow:0 3px 8px #0005,inset 0 1px #ffffff12}
+#tools button.on{color:#fff3d4;background:linear-gradient(180deg,#88734e,#594832);border-color:#d0ad73;box-shadow:inset 0 0 0 1px #e1c38a}
+#info{height:clamp(52px,7vh,72px);font-size:clamp(12px,2.1vw,15px);padding:8px 12px;color:#d6cec1;background:linear-gradient(180deg,#322e28,#24221f);border-top:1px solid #6b5942}
+footer{gap:6px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#292622,#1d1b19);border-top:1px solid #65533e}
+footer button{min-height:clamp(40px,6vh,52px);font-size:clamp(11px,2vw,14px);font-weight:600;letter-spacing:.01em;border-radius:12px;background:linear-gradient(180deg,#494238,#2b2824);border-color:#77634b;box-shadow:0 3px 9px #0005,inset 0 1px #ffffff12}
+button.primary{background:linear-gradient(180deg,#b69a67,#78603b);border-color:#dfc18a;color:#fff4dc}
+button.on{color:#f4dfb2;border-color:#c9a56d;background:linear-gradient(180deg,#66553c,#403528)}
+.card{border-radius:18px;padding:18px;background:linear-gradient(145deg,#39342d,#24221f);border:1px solid #8a7251;box-shadow:0 24px 80px #000b}
+.card h2{letter-spacing:.02em;color:#f4e3c4}
+.card h3{color:#c6a978;letter-spacing:.13em}
+.card p{line-height:1.5}
+#toast{border:1px solid #8c7654;background:linear-gradient(180deg,#3b342b,#211e1a);box-shadow:0 6px 18px #0007;color:#f3e5ca;border-radius:12px;padding:9px 14px}
+#hover{border:1px solid #665541;background:linear-gradient(180deg,#302b25,#1e1b18);color:#eee0c7;box-shadow:0 6px 18px #0005}
+@media(max-width:899px){header{padding:10px 12px}#caps{font-size:clamp(11px,3vw,13px)}footer button{padding:5px 1px}#tools button{border-radius:13px}}
+@media(min-width:900px){#tools button{border-radius:13px}#side{background:linear-gradient(180deg,#272420,#1d1b19);border-left:1px solid #514332}footer{padding:9px}}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header><b>GRAND CHESS. <small style="font-size:.65em;color:#d9ad57;letter-spacing:.12em">1.3.1</small></b><span id="status"></span></header>
+  <div id="caps"></div>
+  <div id="main">
+    <canvas id="board"></canvas>
+    <div id="toast"></div>
+    <div id="hover"></div>
+  </div>
+  <div id="tools">
+    <button id="zoomIn" title="Приблизить (+)">+</button>
+    <button id="zoomOut" title="Отдалить (−)">−</button>
+    <button id="zoomBest" title="Своя армия, оптимальный масштаб (H)">⌂</button>
+    <button id="zoomAll" title="Вся доска (0)">▣</button>
+    <button id="camMode" title="Режим камеры (C)">✋</button>
+    <button id="mapBtn" title="Мини-карта (M)">◫</button><button id="fullBtn" title="Полноэкранный режим">⛶</button>
+  </div>
+  <div id="info"></div>
+  <div id="side"></div>
+  <footer>
+    <button id="undoBtn">↶ Отмена</button>
+    <button id="restartBtn">⟳ Рестарт</button>
+    <button id="newBtn">＋ Новая</button>
+    <button id="historyBtn">≡ Ходы</button>
+    <button id="menuBtn">☰ Меню</button>
+  </footer>
+</div>
+<div class="overlay" id="modal" hidden><div class="card" id="card"></div></div>
+<script id="engine">
+/* =====================================================================
+   ЛОГИКА ИГРЫ. Единственный источник правил для игрока, ИИ и тестов.
+   Не обращается к DOM и ничего не знает о графике.
+   ===================================================================== */
+'use strict';
+const SIZE = 26, CELLS = 676, WHITE = 1, BLACK = -1;
+const FILES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+/* ---------- Типы фигур. 1..8 — пехота (круглые жетоны) ---------- */
+const PAWN = 1, I_PALADIN = 2, I_XBOW = 3, I_SHIELD = 4, I_CAVALRY = 5, SPEARMAN = 6, STORMER = 7, I_DUELIST = 8,
+  KNIGHT = 9, BISHOP = 10, ROOK = 11, DUELIST = 12, PALADIN = 13, SHIELD = 14, XBOW = 15, CAVALRY = 16,
+  RAM = 17, SIEGE = 18, BALLISTA = 19, QUEEN = 20, KING = 21;
+
+const NAMES = ['', 'Пешка', 'Пехотный паладин', 'Пехотный арбалетчик', 'Пехотный щитоносец', 'Пехотная кавалерия', 'Копейщик',
+  'Штурмовик', 'Пехотный дуэлянт', 'Конь', 'Слон', 'Ладья', 'Дуэлянт', 'Паладин', 'Щитоносец', 'Арбалетчик', 'Кавалерия',
+  'Таран', 'Осадная башня', 'Баллиста', 'Ферзь', 'Король'];
+const SHORT = ['', '', 'пПд', 'пАр', 'пЩ', 'пКв', 'Кп', 'Шт', 'пДу', 'К', 'С', 'Л', 'Ду', 'Пд', 'Щ', 'Ар', 'Кв', 'Т', 'ОБ', 'Бл', 'Ф', 'Кр'];
+
+const setOf = (...a) => { const s = new Array(22).fill(false); for (const t of a) s[t] = true; return s; };
+const IS_STEP = setOf(KING, DUELIST, PALADIN, SHIELD, XBOW, BALLISTA, I_DUELIST);   // 1 клетка в любую сторону
+const IS_FORWARD = setOf(PAWN, I_PALADIN, I_XBOW, I_SHIELD, SPEARMAN, STORMER);       // вперёд, бьют по диагонали
+const CAN_DOUBLE = setOf(PAWN, I_PALADIN, STORMER);
+const IS_PALADIN = setOf(PALADIN, I_PALADIN);
+const IS_PROTECTOR = setOf(PALADIN, I_PALADIN, SHIELD, I_SHIELD);
+const IS_CAVALRY = setOf(CAVALRY, I_CAVALRY);
+const PROMOTABLE = setOf(PAWN, I_PALADIN, I_XBOW, I_SHIELD, SPEARMAN, STORMER, I_DUELIST);
+const ADVANCER = setOf(PAWN, I_PALADIN, I_XBOW, I_SHIELD, I_CAVALRY, SPEARMAN, STORMER); // продвижение обнуляет счётчик ничьей
+const SHOT_RANGE = new Array(22).fill(0);
+SHOT_RANGE[BALLISTA] = 5; SHOT_RANGE[XBOW] = 3; SHOT_RANGE[I_XBOW] = 3;
+const SLIDE = []; // [первое направление, конец, дальность]
+SLIDE[ROOK] = [0, 4, 25]; SLIDE[SIEGE] = [0, 4, 3]; SLIDE[RAM] = [0, 4, 4]; SLIDE[BISHOP] = [4, 8, 25]; SLIDE[QUEEN] = [0, 8, 25];
+const PROMOTIONS = [QUEEN, ROOK, BISHOP, KNIGHT, BALLISTA, CAVALRY];
+const CASTLE_STEP = 3;
+
+/* ---------- Виды действий и их исход ---------- */
+const MOVE = 0, DOUBLE = 1, EN_PASSANT = 2, CASTLE = 3, SHOT = 4, SPEAR = 5, CHARGE = 6;
+const F_MOVED = 1, F_USED = 2; // фигура уже ходила; паладин израсходовал спасение
+
+/* ---------- Расстановка ---------- */
+const parse = s => s.trim().split(/\s+/).map(Number);
+const ROW1 = [ROOK, KNIGHT, BISHOP, BALLISTA, SIEGE, RAM, DUELIST, DUELIST, XBOW, PALADIN, CAVALRY, SHIELD, KING, QUEEN,
+  SHIELD, CAVALRY, PALADIN, XBOW, DUELIST, DUELIST, RAM, SIEGE, BALLISTA, BISHOP, KNIGHT, ROOK];
+const code = { P: PAWN, H: I_PALADIN, X: I_XBOW, S: I_SHIELD, C: I_CAVALRY, K: SPEARMAN, A: STORMER, D: I_DUELIST };
+const row = s => s.split(' ').map(c => code[c]);
+const ROW2 = row('P H X S C K D A H X S C P P C S X H A D K C S X H P');
+const ROW3 = row('C S H P X A K H S D C X P P X C D S K A H X P S C H');
+
+/* ---------- Геометрия и стена ---------- */
+const rowOf = s => (s / SIZE) | 0;
+const colOf = s => s % SIZE;
+const onBoard = (r, c) => r >= 0 && r < SIZE && c >= 0 && c < SIZE;
+const squareName = s => FILES[colOf(s)] + (rowOf(s) + 1);
+const GATE_FILES = [1,2,3,4,5, 7,8,9,10, 12,13,14,15, 17,18,19,20, 22,23,24,25]; // широкие проходы
+const GATE = Array.from({ length: SIZE }, (_, c) => GATE_FILES.includes(c));
+// Стена занимает реальные координаты доски 12–14, а не экранные ряды.
+// Любой ход, который заходит в стену или пересекает её, обязан идти по проходу.
+function open(r1, c1, r2, c2) {
+  const inWall = r => r >= 12 && r <= 14;
+  const wallTouched = inWall(r1) || inWall(r2) || ((r1 < 12 && r2 > 14) || (r1 > 14 && r2 < 12));
+  if (!wallTouched) return true;
+  // Оба столбца должны быть проходными, в том числе диагональный переход.
+  return GATE[c1] && GATE[c2];
+}
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const RAYS = [], ADJ = [], JUMPS = [], CAV_TO = [], CAV_FROM = Array.from({ length: CELLS }, () => []);
+for (let s = 0; s < CELLS; s++) {
+  const r = rowOf(s), c = colOf(s);
+  RAYS[s] = DIRS.map(([dr, dc]) => { // лучи уже обрезаны стеной
+    const ray = [];
+    let y = r, x = c;
+    while (onBoard(y + dr, x + dc) && open(y, x, y + dr, x + dc)) { y += dr; x += dc; ray.push(y * SIZE + x); }
+    return ray;
+  });
+  ADJ[s] = RAYS[s].filter(a => a.length).map(a => a[0]);
+  JUMPS[s] = []; CAV_TO[s] = [];
+  for (const [dr, dc] of [[2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2]]) {
+    const y = r + dr, x = c + dc;
+    if (!onBoard(y, x)) continue;
+    const to = y * SIZE + x;
+    JUMPS[s].push(to); // конь перепрыгивает и фигуры, и стену
+    // кавалерия: сначала 2 по длинной стороне, затем 1 вбок; через стену — только в воротах
+    const long = Math.abs(dr) === 2;
+    const path = long ? [[r, c], [r + dr / 2, c], [y, c], [y, x]] : [[r, c], [r, c + dc / 2], [r, x], [y, x]];
+    let ok = true;
+    for (let i = 1; i < path.length; i++) if (!open(path[i - 1][0], path[i - 1][1], path[i][0], path[i][1])) ok = false;
+    if (ok) { CAV_TO[s].push(to); CAV_FROM[to].push(s); }
+  }
+}
+
+/* ---------- Zobrist ---------- */
+let seed = 0x51f3a9c7;
+function rnd32() { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return seed >>> 0; }
+const ZP = Array.from({ length: 43 * CELLS * 4 * 2 }, rnd32);
+const Z_TURN = [rnd32(), rnd32()];
+const ZEP = Array.from({ length: CELLS * 2 }, rnd32);
+const HASH_MOVED = setOf(PAWN, I_PALADIN, STORMER, KING, ROOK);
+
+/* ---------- Позиция ---------- */
+class Position {
+  constructor() {
+    this.b = new Int8Array(CELLS); this.f = new Uint8Array(CELLS);
+    this.list = [[], []]; this.at = new Int16Array(CELLS); // списки фигур: [белые, чёрные]
+    this.king = [-1, -1];
+    this.turn = WHITE; this.ep = -1; this.half = 0; this.h1 = 0; this.h2 = 0;
+    this.stack = [];
+  }
+  static initial() {
+    const p = new Position();
+    for (let c = 0; c < SIZE; c++) {
+      p.set(c, ROW1[c], 0); p.set(SIZE + c, ROW2[c], 0); p.set(2 * SIZE + c, ROW3[c], 0);
+      let top = ROW1[c];
+      if (c === 12) top = QUEEN; // у чёрных король и ферзь меняются местами: ферзь M26, король N26
+      if (c === 13) top = KING;
+      p.set(25 * SIZE + c, -top, 0); p.set(24 * SIZE + c, -ROW2[c], 0); p.set(23 * SIZE + c, -ROW3[c], 0);
+    }
+    return p;
+  }
+  // pieces: [[поле, ±тип, флаги]]
+  static custom(pieces, turn = WHITE) {
+    const p = new Position();
+    for (const [s, v, f] of pieces) p.set(typeof s === 'string' ? Position.sq(s) : s, v, f || 0);
+    if (turn === BLACK) p.flip();
+    return p;
+  }
+  static sq(name) { return (parseInt(name.slice(1), 10) - 1) * SIZE + FILES.indexOf(name[0]); }
+  export() {
+    const pieces = [];
+    for (let s = 0; s < CELLS; s++) if (this.b[s]) pieces.push([s, this.b[s], this.f[s]]);
+    return { pieces, turn: this.turn, ep: this.ep, half: this.half };
+  }
+  static from(d) {
+    const p = Position.custom(d.pieces, d.turn);
+    p.half = d.half;
+    if (d.ep >= 0) { p.ep = d.ep; p.xorEp(); }
+    return p;
+  }
+  flip() { this.turn = -this.turn; this.h1 ^= Z_TURN[0]; this.h2 ^= Z_TURN[1]; }
+  xorEp() { this.h1 ^= ZEP[this.ep * 2]; this.h2 ^= ZEP[this.ep * 2 + 1]; }
+  hashPiece(s, v, f) {
+    const t = Math.abs(v);
+    // «уже ходил» влияет на повторение только там, где от этого зависят права: пехота, король и ладьи на своих местах
+    let moved = HASH_MOVED[t] ? f & F_MOVED : 0;
+    if (t === ROOK && s !== 0 && s !== 25 && s !== 650 && s !== 675) moved = 0;
+    if (t === KING && s !== (v > 0 ? 12 : 663)) moved = 0;
+    const state = moved | (f & F_USED);
+    const i = (((v + 21) * CELLS + s) * 4 + state) * 2;
+    this.h1 ^= ZP[i]; this.h2 ^= ZP[i + 1];
+  }
+  key() { return (this.h1 >>> 0) * 2097152 + (this.h2 >>> 11); }
+  // Единственное место, где меняется доска
+  set(s, v, f) {
+    const old = this.b[s];
+    if (old) {
+      this.hashPiece(s, old, this.f[s]);
+      const l = this.list[old > 0 ? 0 : 1], i = this.at[s], last = l.pop();
+      if (last !== s) { l[i] = last; this.at[last] = i; }
+    }
+    this.b[s] = v; this.f[s] = v ? f : 0;
+    if (v) {
+      this.hashPiece(s, v, this.f[s]);
+      const l = this.list[v > 0 ? 0 : 1];
+      this.at[s] = l.length; l.push(s);
+      if (v === KING) this.king[0] = s;
+      if (v === -KING) this.king[1] = s;
+    }
+  }
+
+  /* ---------- Шах: атакует ли сторона by поле sq ---------- */
+  attacked(sq, by) {
+    const b = this.b, r = rowOf(sq);
+    for (let d = 0; d < 8; d++) {
+      const ray = RAYS[sq][d];
+      for (let i = 0; i < ray.length; i++) {
+        const v = b[ray[i]];
+        if (!v) continue;
+        const t = v * by;
+        if (t > 0) {
+          if (t === QUEEN) return true;
+          if (d < 4) {
+            if (t === ROOK || (t === SIEGE && i < 3) || (t === RAM && i < 4) || i < SHOT_RANGE[t]) return true;
+          } else if (t === BISHOP) return true;
+          if (i === 0) {
+            if (IS_STEP[t]) return true;
+            const ahead = r - rowOf(ray[0]) === by; // sq лежит впереди атакующего
+            if (IS_FORWARD[t] && ahead && d >= 4) return true;
+            if (t === STORMER && ahead && d < 2) return true;
+            if (t === I_CAVALRY && (d === 2 || d === 3)) return true;
+          }
+        }
+        break;
+      }
+    }
+    for (const s of JUMPS[sq]) if (b[s] === by * KNIGHT) return true;
+    for (const s of CAV_FROM[sq]) if (b[s] === by * CAVALRY) return true;
+    const back = RAYS[sq][by === WHITE ? 1 : 0]; // пехотная кавалерия бьёт на 2 вперёд, даже через фигуру
+    return back.length >= 2 && b[back[1]] === by * I_CAVALRY;
+  }
+  inCheck(color = this.turn) {
+    const k = this.king[color === WHITE ? 0 : 1];
+    return k >= 0 && this.attacked(k, -color);
+  }
+
+  /* ---------- Защита и исход атаки ---------- */
+  // Есть ли у фигуры цвета color союзный паладин/щитоносец рядом (стена перекрывает ауру)
+  shielded(s, color) {
+    for (const x of ADJ[s]) { const t = this.b[x] * color; if (t > 0 && IS_PROTECTOR[t]) return true; }
+    return false;
+  }
+  hasSave(s) { return IS_PALADIN[Math.abs(this.b[s])] && !(this.f[s] & F_USED); }
+  // 'move' — без жертвы, 'capture' — уничтожение, 'saved' — спасение паладина, 'blocked' — аура отразила выстрел
+  outcome(m) {
+    if (!m.victim) return 'move';
+    if (m.kind === SHOT || m.kind === SPEAR) {
+      if (this.shielded(m.to, Math.sign(m.victim))) return 'blocked';
+    }
+    return m.kind !== EN_PASSANT && this.hasSave(m.to) ? 'saved' : 'capture';
+  }
+
+  /* ---------- Генерация ходов ---------- */
+  add(out, from, to, kind, promo = 0, victimSq = to) {
+    const victim = kind === CASTLE ? 0 : this.b[victimSq];
+    if (victim === KING || victim === -KING) return; // короля уничтожить нельзя
+    out.push({ from, to, kind, promo, piece: this.b[from], victim, victimSq });
+  }
+  // Ход или взятие перемещением, включая обязательное превращение
+  advance(out, from, to, kind, tactical) {
+    const v = this.b[from], victim = this.b[to];
+    if (victim * v > 0) return;
+    const promotes = PROMOTABLE[Math.abs(v)] && rowOf(to) === (v > 0 ? 25 : 0);
+    if (tactical && !victim && !promotes) return;
+    if (promotes && !(victim && this.hasSave(to))) { for (const p of PROMOTIONS) this.add(out, from, to, kind, p); }
+    else this.add(out, from, to, kind);
+  }
+  movesFrom(s, out = [], tactical = false) {
+    const b = this.b, v = b[s], us = Math.sign(v), t = v * us;
+    if (!t) return out;
+    const fwd = us > 0 ? 0 : 1;
+    if (IS_FORWARD[t]) {
+      const ray = RAYS[s][fwd];
+      if (ray.length) {
+        const one = ray[0];
+        if (!b[one]) {
+          this.advance(out, s, one, MOVE, tactical);
+          if (CAN_DOUBLE[t] && !(this.f[s] & F_MOVED) && ray.length > 1 && !b[ray[1]]) this.advance(out, s, ray[1], DOUBLE, tactical);
+        } else if (t === STORMER && b[one] * us < 0) this.advance(out, s, one, MOVE, tactical);
+      }
+      // Тактический боковой шаг у стены: пехота может сместиться на 1 клетку
+      // вдоль барьера, если прямой путь упирается в стену, чтобы добраться до прохода.
+      const rr = rowOf(s);
+      if (!ray.length && (rr === 11 || rr === 15)) {
+        for (const d of [2, 3]) {
+          const sideRay = RAYS[s][d];
+          if (sideRay.length && !b[sideRay[0]]) this.advance(out, s, sideRay[0], MOVE, tactical);
+        }
+      }
+      for (const d of us > 0 ? [4, 5] : [6, 7]) {
+        const a = RAYS[s][d];
+        if (!a.length) continue;
+        const to = a[0];
+        if (b[to] * us < 0) this.advance(out, s, to, MOVE, tactical);
+        else if (t === PAWN && to === this.ep && !b[to]) {
+          const victimSq = to - us * SIZE;
+          if (b[victimSq] === -us * PAWN) this.add(out, s, to, EN_PASSANT, 0, victimSq);
+        }
+      }
+      if (t === SPEARMAN && ray.length > 1 && !b[ray[0]] && b[ray[1]] * us < 0 && IS_CAVALRY[Math.abs(b[ray[1]])]) {
+        this.add(out, s, ray[1], SPEAR);
+      }
+    } else if (t === I_CAVALRY) {
+      const ray = RAYS[s][fwd];
+      if (ray.length > 1) this.advance(out, s, ray[1], MOVE, tactical);
+      for (const d of [2, 3]) if (RAYS[s][d].length) this.advance(out, s, RAYS[s][d][0], MOVE, tactical);
+    } else if (IS_STEP[t]) {
+      for (const to of ADJ[s]) this.advance(out, s, to, MOVE, tactical);
+      if (t === KING && !tactical) this.castleMoves(s, out);
+    } else if (t === KNIGHT) {
+      for (const to of JUMPS[s]) this.advance(out, s, to, MOVE, tactical);
+    } else if (t === CAVALRY) {
+      for (const to of CAV_TO[s]) this.advance(out, s, to, MOVE, tactical);
+      // Рывок: только прямая линия, 3–5 клеток, путь свободен, цель — враг.
+      // RAYS уже учитывает стену и её проходы.
+      if (!(this.f[s] & F_USED)) for (let d = 0; d < 8; d++) {
+        const ray = RAYS[s][d];
+        for (let i = 0; i < Math.min(5, ray.length); i++) {
+          const to = ray[i], victim = b[to];
+          if (victim) {
+            if (i >= 2 && victim * us < 0) this.add(out, s, to, CHARGE);
+            break;
+          }
+        }
+      }
+    } else {
+      const [first, end, range] = SLIDE[t];
+      for (let d = first; d < end; d++) {
+        const ray = RAYS[s][d];
+        for (let i = 0; i < ray.length && i < range; i++) {
+          const to = ray[i];
+          if (!b[to]) { if (!tactical) this.add(out, s, to, MOVE); continue; }
+          if (b[to] * us < 0) this.add(out, s, to, MOVE);
+          break;
+        }
+      }
+    }
+    // Выстрел: только по первой фигуре на прямой линии, стрелок остаётся на месте
+    const range = SHOT_RANGE[t];
+    if (range) {
+      for (let d = 0; d < 4; d++) {
+        const ray = RAYS[s][d];
+        for (let i = 0; i < ray.length && i < range; i++) {
+          if (!b[ray[i]]) continue;
+          if (b[ray[i]] * us < 0) this.add(out, s, ray[i], SHOT);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+  castleMoves(s, out) {
+    const us = this.turn, home = us > 0 ? 12 : 25 * SIZE + 13, base = us > 0 ? 0 : 25 * SIZE;
+    if (s !== home || this.b[s] !== us * KING || (this.f[s] & F_MOVED) || this.attacked(s, -us)) return;
+    for (const [rook, dir] of [[base, -1], [base + 25, 1]]) {
+      if (this.b[rook] !== us * ROOK || (this.f[rook] & F_MOVED)) continue;
+      let clear = true;
+      for (let x = s + dir; x !== rook; x += dir) if (this.b[x]) { clear = false; break; }
+      if (!clear) continue;
+      const flags = this.f[s];
+      let safe = true;
+      for (let i = 1; i <= CASTLE_STEP && safe; i++) { // проходные и конечное поля
+        this.set(s, 0, 0); this.set(s + dir * i, us * KING, flags);
+        safe = !this.attacked(s + dir * i, -us);
+        this.set(s + dir * i, 0, 0); this.set(s, us * KING, flags);
+      }
+      if (safe) this.add(out, s, s + dir * CASTLE_STEP, CASTLE);
+    }
+  }
+  pseudoMoves(tactical = false) {
+    const out = [], l = this.list[this.turn > 0 ? 0 : 1];
+    const squares = l.slice(); // список меняется при проверке рокировки
+    for (const s of squares) this.movesFrom(s, out, tactical);
+    return out;
+  }
+
+  /* ---------- Выполнение и откат ---------- */
+  make(m) {
+    const us = this.turn, outcome = this.outcome(m);
+    const u = { m, outcome, changes: [], ep: this.ep, half: this.half, h1: 0, h2: 0, k0: this.king[0], k1: this.king[1] };
+    u.h1 = this.h1; u.h2 = this.h2;
+    const put = (s, v, f) => { u.changes.push(s, this.b[s], this.f[s]); this.set(s, v, f); };
+    if (this.ep >= 0) this.xorEp();
+    this.ep = -1;
+    const t = Math.abs(m.piece);
+    const forward = ADVANCER[t] && m.kind !== SPEAR && m.kind !== SHOT && rowOf(m.to) !== rowOf(m.from);
+    this.half++;
+    if (outcome === 'capture' || outcome === 'saved' || (forward && outcome === 'move')) this.half = 0;
+    if (outcome === 'saved') put(m.to, this.b[m.to], this.f[m.to] | F_USED); // атакующий остаётся на месте
+    else if (m.kind === SHOT || m.kind === SPEAR) { if (outcome === 'capture') put(m.to, 0, 0); }
+    else {
+      let flags = this.f[m.from] | F_MOVED;
+      if (t === CAVALRY) flags = m.kind === CHARGE ? (flags | F_USED) : (flags & ~F_USED);
+      if (m.kind === EN_PASSANT) put(m.victimSq, 0, 0);
+      put(m.from, 0, 0);
+      put(m.to, m.promo ? us * m.promo : m.piece, m.promo ? F_MOVED : flags);
+      if (m.kind === CASTLE) {
+        const dir = m.to > m.from ? 1 : -1, base = rowOf(m.from) * SIZE, rook = dir > 0 ? base + 25 : base;
+        put(rook, 0, 0); put(m.to - dir, us * ROOK, F_MOVED);
+      }
+    }
+    this.stack.push(u);
+    this.flip();
+    if (m.kind === DOUBLE && t === PAWN && outcome === 'move' && this.canEnPassant(m.to)) { this.ep = (m.from + m.to) / 2; this.xorEp(); }
+    return u;
+  }
+  canEnPassant(at) { // поле «на проходе» запоминается, только если взятие действительно легально
+    const them = this.turn, target = at + them * SIZE, victim = this.b[at];
+    for (const dc of [-1, 1]) {
+      const c = colOf(at) + dc, from = at + dc;
+      if (c < 0 || c >= SIZE || this.b[from] !== them * PAWN || !RAYS[from].some(r => r[0] === target)) continue;
+      const f1 = this.f[from], f2 = this.f[at];
+      this.set(from, 0, 0); this.set(at, 0, 0); this.set(target, them * PAWN, f1);
+      const ok = !this.inCheck(them);
+      this.set(target, 0, 0); this.set(from, them * PAWN, f1); this.set(at, victim, f2);
+      if (ok) return true;
+    }
+    return false;
+  }
+  unmake() {
+    const u = this.stack.pop();
+    for (let i = u.changes.length - 3; i >= 0; i -= 3) this.set(u.changes[i], u.changes[i + 1], u.changes[i + 2]);
+    this.turn = -this.turn; this.ep = u.ep; this.half = u.half; this.h1 = u.h1; this.h2 = u.h2;
+    this.king[0] = u.k0; this.king[1] = u.k1;
+    return u;
+  }
+
+  /* ---------- Легальность ---------- */
+  isLegal(m) {
+    const us = this.turn;
+    this.make(m);
+    const ok = !this.inCheck(us);
+    this.unmake();
+    return ok;
+  }
+  legalMoves() { return this.pseudoMoves().filter(m => this.isLegal(m)); }
+  legalFrom(s) { return this.b[s] * this.turn > 0 ? this.movesFrom(s).filter(m => this.isLegal(m)) : []; }
+  hasLegalMove() {
+    for (const s of this.list[this.turn > 0 ? 0 : 1].slice()) {
+      if (this.movesFrom(s).some(m => this.isLegal(m))) return true;
+    }
+    return false;
+  }
+  insufficient() {
+    const n = this.list[0].length + this.list[1].length;
+    if (n > 3) return false;
+    return this.list[0].concat(this.list[1]).every(s => { const t = Math.abs(this.b[s]); return t === KING || (n === 3 && (t === KNIGHT || t === BISHOP)); });
+  }
+}
+
+/* ---------- Мат, пат, ничьи. keys — ключи всех позиций партии ---------- */
+function gameStatus(pos, keys) {
+  const check = pos.inCheck();
+  if (!pos.hasLegalMove()) return check ? { over: true, winner: -pos.turn, reason: 'mate', check } : { over: true, winner: 0, reason: 'stalemate', check };
+  const now = pos.key();
+  let reason = '';
+  if (pos.insufficient()) reason = 'material';
+  else if (keys.reduce((n, k) => n + (k === now), 0) >= 3) reason = 'repetition';
+  else if (pos.half >= 100) reason = 'halfmoves';
+  return { over: !!reason, winner: 0, reason, check };
+}
+</script>
+<script id="ai">
+/* =====================================================================
+   ИИ: minimax (negamax) + alpha-beta + поиск взятий, с лимитом времени.
+   Правила берутся только из движка. Скрытой информации в игре нет.
+   ===================================================================== */
+const VALUE = [0, 100, 300, 300, 250, 350, 200, 150, 250, 300, 300, 500, 400, 400, 350, 400, 500, 400, 500, 500, 900, 0];
+const SAVE_BONUS = 110; // неиспользованное спасение паладина
+const MATE = 1000000;
+const LEVELS = { easy: { depth: 1, time: 800 }, medium: { depth: 1, time: 2000 }, hard: { depth: 6, time: 4500 } };
+
+/* Позиционные таблицы с точки зрения белых: продвижение, центр, ворота, превращение */
+const PSQ = [];
+for (let t = 1; t <= KING; t++) {
+  const table = PSQ[t] = new Int16Array(CELLS);
+  for (let s = 0; s < CELLS; s++) {
+    const r = rowOf(s), c = colOf(s);
+    const center = 12.5 - Math.abs(c - 12.5);
+    const gateDist = Math.min(...GATE_FILES.map(g => Math.abs(c - g) + (g === 12 || g === 13 ? 0 : 1)));
+    let x = 0;
+    if (t === KING) x = -r * 14 - center;
+    else if (PROMOTABLE[t]) {
+      x = r * 5 + (r > 17 ? (r - 17) * (r - 17) * 4 : 0) + center * 0.6;
+    } else {
+      const reach = Math.min(r, 17); // тяжёлые фигуры тянутся на чужую половину
+      x = reach * (t === QUEEN || t === ROOK ? 1.5 : IS_PROTECTOR[t] ? 3 : 4) + center * 1.2;
+    }
+    // перед стеной выгодно стоять напротив ворот, особенно центральных
+    if (t !== KING && r >= 6 && r <= 13) x += (6 - Math.min(gateDist, 6)) * (r - 5) * 0.7;
+    table[s] = Math.round(x);
+  }
+}
+const mirror = s => (25 - rowOf(s)) * SIZE + colOf(s);
+function pieceScore(v, f, s) { // положительно — в пользу белых
+  if (!v) return 0;
+  const t = v > 0 ? v : -v;
+  let x = VALUE[t] + PSQ[t][v > 0 ? s : mirror(s)];
+  if (IS_PALADIN[t] && !(f & F_USED)) x += SAVE_BONUS;
+  return v > 0 ? x : -x;
+}
+function fullScore(pos) {
+  let total = 0;
+  for (const l of pos.list) for (const s of l) total += pieceScore(pos.b[s], pos.f[s], s);
+  return total;
+}
+function delta(pos, u) {
+  let d = 0;
+  const c = u.changes;
+  for (let i = 0; i < c.length; i += 3) d += pieceScore(pos.b[c[i]], pos.f[c[i]], c[i]) - pieceScore(c[i + 1], c[i + 2], c[i]);
+  return d;
+}
+/* Опасность королям: вражеские фигуры поблизости и отсутствие прикрытия */
+function kingSafety(pos) {
+  let total = 0;
+  for (let side = 0; side < 2; side++) {
+    const k = pos.king[side], kr = rowOf(k), kc = colOf(k), sign = side ? -1 : 1;
+    let danger = 0, cover = 0;
+    for (const s of pos.list[1 - side]) {
+      const dist = Math.max(Math.abs(rowOf(s) - kr), Math.abs(colOf(s) - kc));
+      if (dist <= 5) danger += 6 - dist;
+    }
+    for (const x of ADJ[k]) if (pos.b[x] * sign > 0) cover++;
+    total += sign * (Math.min(cover, 5) * 8 - danger * 7);
+  }
+  return total;
+}
+/* Взаимодействие с союзниками после хода: ауры защиты и поддержка */
+function supportScore(pos, s) {
+  const v = pos.b[s];
+  if (!v) return 0;
+  const sign = Math.sign(v), t = v * sign;
+  let x = 0, friends = 0;
+  for (const a of ADJ[s]) if (pos.b[a] * sign > 0) friends++;
+  if (IS_PROTECTOR[t]) x += friends * 5;
+  else if (pos.shielded(s, sign)) x += 8;
+  return x + Math.min(friends, 3) * 2;
+}
+
+class Searcher {
+  constructor(pos, keys, timeMs) {
+    this.pos = pos;
+    this.seen = new Set(keys);
+    this.deadline = Date.now() + timeMs;
+    this.nodes = 0; this.abort = false;
+    this.killers = []; this.history = new Map();
+  }
+  timeUp() {
+    if (!this.abort && (++this.nodes & 127) === 0 && Date.now() > this.deadline) this.abort = true;
+    return this.abort;
+  }
+  // Упорядочивание: взятия по принципу «ценная жертва — дешёвый атакующий», затем тихие ходы
+  order(moves, ply) {
+    const pos = this.pos, sign = pos.turn, killer = this.killers[ply];
+    const loud = [], quiet = [];
+    for (const m of moves) {
+      const t = Math.abs(m.piece);
+      const result = m.victim ? pos.outcome(m) : 'move';
+      if (result === 'blocked') continue; // выстрел в защищённую фигуру ничего не меняет
+      if (result === 'capture') {
+        const gain = VALUE[Math.abs(m.victim)] + (m.victim === KING ? 0 : 10);
+        m.gain = gain;
+        m.s = gain * 10 - (m.kind === SHOT || m.kind === SPEAR ? 0 : VALUE[t] / 10);
+        loud.push(m);
+      } else if (m.promo) { m.gain = VALUE[m.promo]; m.s = VALUE[m.promo]; loud.push(m); }
+      else {
+        const code = m.from * CELLS + m.to;
+        m.gain = 0;
+        m.s = result === 'saved' ? 25
+          : sign * (pieceScore(sign * t, pos.f[m.from], m.to) - pieceScore(m.piece, pos.f[m.from], m.from));
+        if (code === killer) m.s += 500;
+        m.s += this.history.get(code) || 0;
+        quiet.push(m);
+      }
+    }
+    loud.sort((a, b) => b.s - a.s);
+    quiet.sort((a, b) => b.s - a.s);
+    return [loud, quiet];
+  }
+  quiesce(alpha, beta, score, depth, ply) {
+    if (this.timeUp()) return 0;
+    const pos = this.pos, us = pos.turn;
+    const stand = us * (score + kingSafety(pos));
+    if (stand >= beta || depth <= 0) return stand;
+    if (stand > alpha) alpha = stand;
+    const [loud] = this.order(pos.pseudoMoves(true), ply);
+    for (const m of loud) {
+      if (m.promo && m.promo !== QUEEN) continue;
+      if (stand + m.gain + SAVE_BONUS + 150 < alpha) continue;
+      const u = pos.make(m);
+      if (pos.inCheck(us)) { pos.unmake(); continue; }
+      const v = -this.quiesce(-beta, -alpha, score + delta(pos, u), depth - 1, ply + 1);
+      pos.unmake();
+      if (this.abort) return 0;
+      if (v >= beta) return v;
+      if (v > alpha) alpha = v;
+    }
+    return alpha;
+  }
+  search(depth, alpha, beta, score, ply) {
+    if (this.timeUp()) return 0;
+    const pos = this.pos, key = pos.key();
+    if (this.seen.has(key) || pos.half >= 100) return 0;
+    const check = pos.inCheck();
+    if (check && ply < 4) depth++;
+    if (depth <= 0) return this.quiesce(alpha, beta, score, 5, ply);
+    const us = pos.turn;
+    const [loud, quiet] = this.order(pos.pseudoMoves(), ply);
+    // Ходов очень много, поэтому в глубине рассматриваются взятия и лучшие тихие ходы
+    const limit = check ? Infinity : depth >= 2 ? 18 : 32;
+    const moves = loud.concat(quiet);
+    let best = -Infinity, legal = 0, tried = 0;
+    this.seen.add(key);
+    for (let i = 0; i < moves.length; i++) {
+      const m = moves[i], isQuiet = i >= loud.length;
+      if (isQuiet && legal && tried >= limit) break;
+      const u = pos.make(m);
+      if (pos.inCheck(us)) { pos.unmake(); continue; }
+      legal++;
+      if (isQuiet) tried++;
+      const v = -this.search(depth - 1, -beta, -alpha, score + delta(pos, u), ply + 1);
+      pos.unmake();
+      if (this.abort) break;
+      if (v > best) best = v;
+      if (v > alpha) alpha = v;
+      if (alpha >= beta) {
+        if (isQuiet) {
+          const code = m.from * CELLS + m.to;
+          this.killers[ply] = code;
+          this.history.set(code, Math.min(400, (this.history.get(code) || 0) + depth * depth));
+        }
+        break;
+      }
+    }
+    this.seen.delete(key);
+    if (this.abort) return 0;
+    if (!legal) {
+      // отброшенные выстрелы в защищённые цели тоже считаются ходами — проверяем перед выводом о пате
+      if (pos.hasLegalMove()) return us * score;
+      return check ? -MATE + ply : 0;
+    }
+    return best;
+  }
+}
+
+/* Статическая поправка хода в корне: защита, контроль ворот, шахи, отсутствие топтания */
+function rootBonus(pos, m, before, recent) {
+  let x = 0;
+  const u = pos.make(m);
+  if (u.outcome === 'move' && m.kind !== SHOT && m.kind !== SPEAR) {
+    x += supportScore(pos, m.to) - before;
+    if (pos.inCheck()) x += 25;
+    const r = rowOf(m.to), c = colOf(m.to);
+    if ((r === 12 || r === 13) && GATE[c]) x += c === 12 || c === 13 ? 14 : 9;
+  }
+  if (m.kind === CASTLE) x += 40;
+  pos.unmake();
+  // не гоняем одну и ту же фигуру туда-сюда
+  recent.forEach((old, i) => {
+    if (old.to === m.from) x -= 14 - i * 3;
+    if (old.from === m.to && old.to === m.from) x -= 60;
+  });
+  return x;
+}
+
+/* keys — ключи позиций партии, recent — последние собственные ходы (новые первыми) */
+function chooseMove(pos, keys, level, recent = [], timeOverride) {
+  const cfg = LEVELS[level] || LEVELS.medium;
+  const s = new Searcher(pos, keys.slice(0, -1), timeOverride || cfg.time);
+  const us = pos.turn, base = fullScore(pos);
+  const legal = pos.legalMoves();
+  if (!legal.length) return null;
+  const [loud, quiet] = s.order(legal, 0);
+  let root = loud.concat(quiet);
+  if (!root.length) root = legal; // остались только отражаемые выстрелы
+  const pick = (m, depth, nodes) => ({ from: m.from, to: m.to, kind: m.kind, promo: m.promo, depth, nodes });
+
+  if (level === 'easy') { // понимает простые взятия, но часто ошибается
+    const scored = root.map(m => {
+      const u = pos.make(m);
+      let v = us * delta(pos, u) + (Math.random() - 0.5) * 90;
+      if (!pos.hasLegalMove() && pos.inCheck()) v = MATE;
+      else if (u.outcome === 'move' && pos.attacked(m.to, pos.turn) && Math.random() < 0.6) v -= VALUE[Math.abs(m.piece)] * 0.7;
+      pos.unmake();
+      return { m, v };
+    }).sort((a, b) => b.v - a.v);
+    const slip = scored[0].v < MATE && Math.random() < 0.15;
+    return pick(scored[slip ? Math.floor(Math.random() * Math.min(12, scored.length)) : 0].m, 1, scored.length);
+  }
+
+  for (const m of root) {
+    m.bonus = rootBonus(pos, m, supportScore(pos, m.from), recent) + (level === 'medium' ? (Math.random() - 0.5) * 16 : Math.random() * 3);
+  }
+  root.sort((a, b) => (b.gain * 5 + b.s + b.bonus) - (a.gain * 5 + a.s + a.bonus));
+  s.seen.add(pos.key());
+  let best = root[0], reached = 0;
+  for (let depth = 1; depth <= cfg.depth; depth++) {
+    const scored = [];
+    let alpha = -Infinity;
+    // начиная с 3-го полухода углубляем только самых перспективных кандидатов
+    const candidates = depth >= 3 ? root.slice(0, depth >= 4 ? 24 : 80) : root;
+    for (const m of candidates) {
+      const u = pos.make(m);
+      const score = base + delta(pos, u);
+      let v;
+      if (keys.includes(pos.key())) v = -30;
+      else v = -s.search(depth - 1, -Infinity, -(alpha - m.bonus), score, 1);
+      if (v >= MATE - 100 || (depth === 1 && pos.inCheck() && !pos.hasLegalMove())) v = MATE;
+      pos.unmake();
+      if (s.abort) break;
+      const total = v + m.bonus;
+      scored.push({ m, v: total });
+      if (total > alpha) alpha = total;
+    }
+    if (!scored.length) break;
+    scored.sort((a, b) => b.v - a.v);
+    best = scored[0].m;
+    if (!s.abort) reached = depth;
+    if (s.abort || scored[0].v >= MATE - 100) break;
+    const first = scored.map(x => x.m), set = new Set(first);
+    root = first.concat(root.filter(m => !set.has(m)));
+  }
+  return pick(best, reached, s.nodes);
+}
+
+/* Согласится ли ИИ (цвет color) на ничью */
+function acceptsDraw(pos, color, plies) {
+  const score = color * (fullScore(pos) + kingSafety(pos));
+  return score < -250 || (plies >= 100 && Math.abs(score) < 120);
+}
+</script>
+<script id="render">
+/* =====================================================================
+   ВИЗУАЛИЗАЦИЯ: значки фигур и отрисовка Canvas. Только читает состояние.
+   Значки — собственные векторные контуры в квадрате 100×100.
+   ===================================================================== */
+const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
+/* Фигуры: классические шахматные силуэты плюс отдельные силуэты средневековых войск.
+   Без круглых жетонов/обводок: фигура занимает большую часть клетки и стоит на ступенчатом постаменте. */
+const ICON_OF = [null, 'pawn', 'paladin', 'xbow', 'shield', 'cavalry', 'spear', 'axe', 'duelist', 'knight', 'bishop', 'rook', 'duelist',
+  'paladin', 'shield', 'xbow', 'cavalry', 'ram', 'siege', 'ballista', 'queen', 'king'];
+const LETTER = ['', 'п', 'Пд', 'Ар', 'Щ', 'Кв', 'Кп', 'Шт', 'Ду', 'К', 'С', 'Л', 'Ду', 'Пд', 'Щ', 'Ар', 'Кв', 'Т', 'ОБ', 'Бл', 'Ф', 'Кр'];
+function drawPiece(g,v,x,y,size,used){
+  const t=Math.abs(v), white=v>0, cx=x+size*.5, baseY=y+size*.88;
+  if(size<7)return;
+  const light=white?'#f4e7c7':'#9aa9bd', mid=white?'#c6a878':'#53677f', dark=white?'#725532':'#1d2b3c', accent=white?'#e7c36e':'#8fc5e8';
+  const mat=g.createLinearGradient(x+size*.2,y+size*.15,x+size*.8,y+size*.85);mat.addColorStop(0,light);mat.addColorStop(.38,mid);mat.addColorStop(.76,dark);mat.addColorStop(1,white?'#46341d':'#0c1622');
+  const edge='#080808';
+  g.save();g.translate(x,y);g.scale(size/100,size/100);
+  // flat beveled chess pedestal, polygonal (not circular)
+  g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.moveTo(20,88);g.lineTo(80,88);g.lineTo(88,94);g.lineTo(12,94);g.closePath();g.fill();
+  // Unified, thick silhouette edge and double-rim plinth
+  g.strokeStyle='#050505';g.lineWidth=2.8;g.beginPath();g.moveTo(20,88);g.lineTo(80,88);g.lineTo(88,94);g.lineTo(12,94);g.closePath();g.stroke();
+  g.fillStyle=mat;g.strokeStyle=edge;g.lineWidth=2.4;g.beginPath();g.moveTo(24,78);g.lineTo(76,78);g.lineTo(84,84);g.lineTo(80,91);g.lineTo(20,91);g.lineTo(16,84);g.closePath();g.fill();g.stroke();
+  g.fillStyle=accent;g.fillRect(25,79,50,2.2);g.fillStyle=dark;g.fillRect(22,86,56,2);
+  const path=(fn)=>{g.beginPath();fn();g.closePath();g.fillStyle=mat;g.strokeStyle=edge;g.lineWidth=5.1;g.lineJoin='round';g.lineCap='round';g.fill();g.stroke();};
+  const line=(pts,w=2.5,col=accent)=>{g.beginPath();g.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)g.lineTo(pts[i][0],pts[i][1]);g.lineJoin='round';g.lineCap='round';g.strokeStyle=edge;g.lineWidth=w+Math.max(1.8,w*.55);g.stroke();g.strokeStyle=col;g.lineWidth=w;g.stroke();};
+  const circle=(cx0,cy0,r)=>{g.beginPath();g.arc(cx0,cy0,r,0,Math.PI*2);g.fillStyle=mat;g.strokeStyle=edge;g.lineWidth=5;g.fill();g.stroke();};
+  // Traditional core pieces
+  if(t===KING){path(()=>{g.moveTo(37,76);g.lineTo(30,65);g.lineTo(35,51);g.lineTo(40,38);g.lineTo(60,38);g.lineTo(65,51);g.lineTo(70,65);g.lineTo(63,76);});path(()=>{g.moveTo(35,35);g.lineTo(32,23);g.lineTo(43,27);g.lineTo(50,14);g.lineTo(57,27);g.lineTo(68,23);g.lineTo(65,35);g.lineTo(60,41);g.lineTo(40,41);});line([[50,15],[50,29],[43,29],[57,29]],4,accent);}
+  else if(t===QUEEN){path(()=>{g.moveTo(34,76);g.lineTo(29,63);g.lineTo(36,48);g.lineTo(42,38);g.lineTo(58,38);g.lineTo(64,48);g.lineTo(71,63);g.lineTo(66,76);});path(()=>{g.moveTo(28,38);g.lineTo(36,29);g.lineTo(43,34);g.lineTo(50,20);g.lineTo(57,34);g.lineTo(64,29);g.lineTo(72,38);g.lineTo(67,44);g.lineTo(33,44);});for(const [a,b] of [[36,29],[50,20],[64,29]])circle(a,b,3.8);}
+  else if(t===ROOK){path(()=>{g.moveTo(29,76);g.lineTo(34,66);g.lineTo(34,40);g.lineTo(27,35);g.lineTo(27,23);g.lineTo(38,23);g.lineTo(38,31);g.lineTo(46,31);g.lineTo(46,23);g.lineTo(54,23);g.lineTo(54,31);g.lineTo(62,31);g.lineTo(62,23);g.lineTo(73,23);g.lineTo(73,35);g.lineTo(66,40);g.lineTo(66,66);g.lineTo(71,76);});g.fillRect(39,44,22,18);line([[38,43],[62,43],[62,62],[38,62],[38,43]],2,accent);}
+  else if(t===BISHOP){path(()=>{g.moveTo(35,76);g.lineTo(31,65);g.lineTo(40,57);g.lineTo(37,47);g.lineTo(43,36);g.lineTo(50,25);g.lineTo(57,36);g.lineTo(63,47);g.lineTo(60,57);g.lineTo(69,65);g.lineTo(65,76);});circle(50,19,5);line([[46,36],[55,47],[46,56],[55,65]],3,accent);}
+  else if(t===KNIGHT){
+    // Traditional horse-head chess knight: upright neck, muzzle, ears and mane.
+    path(()=>{g.moveTo(29,77);g.lineTo(32,64);g.lineTo(37,54);g.lineTo(35,43);g.lineTo(29,34);g.lineTo(34,25);g.lineTo(45,20);g.lineTo(43,11);g.lineTo(55,18);g.lineTo(66,25);g.lineTo(72,35);g.lineTo(68,44);g.lineTo(60,49);g.lineTo(58,62);g.lineTo(70,77);g.closePath();});
+    path(()=>{g.moveTo(36,29);g.lineTo(45,24);g.lineTo(47,34);g.lineTo(56,37);g.lineTo(65,34);g.lineTo(68,41);g.lineTo(59,47);g.lineTo(46,45);g.lineTo(39,40);g.closePath();});
+    path(()=>{g.moveTo(43,19);g.lineTo(40,9);g.lineTo(51,17);g.lineTo(59,14);g.lineTo(64,24);g.lineTo(56,27);g.lineTo(46,25);});
+    circle(59,32,2.7);line([[45,43],[53,48],[61,43]],2.5,accent);line([[39,30],[43,38],[47,32],[51,40],[55,34],[59,40]],2.4,light);line([[39,55],[49,59],[59,55]],2.4,accent);
+  }
+  else if(t===PAWN){circle(50,28,12);path(()=>{g.moveTo(40,40);g.lineTo(60,40);g.lineTo(64,50);g.lineTo(70,60);g.lineTo(66,76);g.lineTo(34,76);g.lineTo(30,60);g.lineTo(36,50);});}
+  // Distinct troops, rendered as sculpted silhouettes instead of generic icons
+  else if([PALADIN,I_PALADIN,SHIELD,I_SHIELD,DUELIST,I_DUELIST,SPEARMAN,STORMER].includes(t)){
+    // armored body / legs
+    path(()=>{g.moveTo(38,76);g.lineTo(35,65);g.lineTo(40,48);g.lineTo(60,48);g.lineTo(65,65);g.lineTo(62,76);});
+    path(()=>{g.moveTo(35,47);g.lineTo(31,37);g.lineTo(38,30);g.lineTo(62,30);g.lineTo(69,37);g.lineTo(65,47);g.lineTo(58,52);g.lineTo(42,52);});
+    path(()=>{g.moveTo(35,30);g.lineTo(39,18);g.lineTo(61,18);g.lineTo(65,30);g.lineTo(58,38);g.lineTo(42,38);});line([[50,20],[50,36]],3,accent);
+    if([PALADIN,I_PALADIN].includes(t)){path(()=>{g.moveTo(24,43);g.lineTo(35,38);g.lineTo(39,57);g.lineTo(31,68);g.lineTo(23,61);});line([[30,49],[32,60],[28,59]],2,accent);line([[50,14],[50,8],[43,11],[57,11]],3,accent);}
+    if([SHIELD,I_SHIELD].includes(t)){path(()=>{g.moveTo(70,40);g.lineTo(82,44);g.lineTo(80,60);g.lineTo(72,69);g.lineTo(64,60);g.lineTo(65,44);});line([[73,46],[73,61],[68,57]],2.5,accent);}
+    if([DUELIST,I_DUELIST].includes(t)){line([[68,27],[82,10],[85,13],[71,35]],4,accent);line([[66,35],[75,30],[78,36],[70,41]],3,accent);}
+    if(t===SPEARMAN){line([[49,17],[49,5],[52,5],[52,76]],4,accent);}
+    if(t===STORMER){path(()=>{g.moveTo(32,22);g.lineTo(40,12);g.lineTo(60,12);g.lineTo(68,22);g.lineTo(63,34);g.lineTo(37,34);});line([[40,18],[60,18]],3,accent);}
+  }
+  else if([XBOW,I_XBOW,BALLISTA].includes(t)){
+    // Compact armored archer silhouette; recognizable stock, bow limbs, string and bolt rail.
+    path(()=>{g.moveTo(39,77);g.lineTo(34,65);g.lineTo(39,52);g.lineTo(45,46);g.lineTo(55,46);g.lineTo(61,52);g.lineTo(66,65);g.lineTo(61,77);});
+    path(()=>{g.moveTo(39,48);g.lineTo(34,39);g.lineTo(39,30);g.lineTo(61,30);g.lineTo(66,39);g.lineTo(61,48);g.lineTo(57,53);g.lineTo(43,53);});
+    path(()=>{g.moveTo(37,30);g.lineTo(40,20);g.lineTo(60,20);g.lineTo(63,30);g.lineTo(58,36);g.lineTo(42,36);});
+    // crossbow's curved bow is drawn with a thick dark outer contour and a gold inner line
+    g.beginPath();g.moveTo(24,22);g.quadraticCurveTo(10,38,25,53);g.quadraticCurveTo(38,46,50,42);g.quadraticCurveTo(62,46,75,53);g.quadraticCurveTo(90,38,76,22);g.strokeStyle=edge;g.lineWidth=9;g.lineCap='round';g.stroke();
+    g.beginPath();g.moveTo(24,22);g.quadraticCurveTo(10,38,25,53);g.quadraticCurveTo(38,46,50,42);g.quadraticCurveTo(62,46,75,53);g.quadraticCurveTo(90,38,76,22);g.strokeStyle=accent;g.lineWidth=4;g.stroke();
+    line([[24,22],[50,42],[76,22]],2.5,light);line([[50,24],[50,70]],4,accent);line([[41,42],[59,42]],3,light);line([[43,46],[57,46]],2,dark);
+    path(()=>{g.moveTo(42,69);g.lineTo(58,69);g.lineTo(63,79);g.lineTo(37,79);});line([[50,47],[50,65]],2.5,light);
+  }
+  else if([CAVALRY,I_CAVALRY].includes(t)){
+    // Более классический силуэт лошади: корпус, грудь, круп, четыре ноги, шея и голова.
+    path(()=>{g.moveTo(19,67);g.quadraticCurveTo(22,54,34,48);g.lineTo(48,43);g.quadraticCurveTo(62,41,70,50);g.lineTo(77,59);g.lineTo(72,69);g.lineTo(65,72);g.lineTo(60,64);g.lineTo(55,59);g.lineTo(42,61);g.lineTo(37,71);g.lineTo(30,76);g.lineTo(25,70);g.closePath();});
+    path(()=>{g.moveTo(58,49);g.quadraticCurveTo(65,39,66,31);g.lineTo(72,24);g.lineTo(82,25);g.lineTo(88,33);g.lineTo(84,39);g.lineTo(76,39);g.lineTo(72,48);g.lineTo(68,55);g.closePath();});
+    path(()=>{g.moveTo(73,25);g.lineTo(70,15);g.lineTo(78,20);g.lineTo(83,17);g.lineTo(82,26);});
+    line([[30,70],[27,83],[33,86],[37,73]],3.5,dark);line([[45,62],[44,80],[50,84],[54,65]],3.5,dark);line([[63,66],[66,82],[72,83],[70,69]],3.5,dark);
+    circle(80,31,2.5);line([[76,39],[84,38]],2,dark);
+    // всадник, шлем и оружие
+    path(()=>{g.moveTo(43,42);g.lineTo(38,33);g.lineTo(43,25);g.lineTo(56,24);g.lineTo(62,33);g.lineTo(57,43);});
+    path(()=>{g.moveTo(40,27);g.lineTo(43,19);g.lineTo(55,18);g.lineTo(60,26);g.lineTo(55,30);g.lineTo(44,30);});
+    line([[59,35],[77,8]],3.8,accent);line([[60,36],[67,32]],3,dark);
+  }
+  else if(t===RAM){
+    // закрытый деревянный навес и массивная подвесная ударная балка
+    path(()=>{g.moveTo(19,42);g.lineTo(81,42);g.lineTo(88,49);g.lineTo(81,56);g.lineTo(19,56);});
+    path(()=>{g.moveTo(25,31);g.lineTo(75,31);g.lineTo(83,42);g.lineTo(17,42);});
+    line([[24,39],[24,70],[76,70],[76,39]],4,dark);line([[34,39],[34,70]],4,accent);line([[66,39],[66,70]],4,accent);
+    line([[22,26],[78,26]],4,dark);line([[29,26],[29,38]],3,accent);line([[71,26],[71,38]],3,accent);
+    path(()=>{g.moveTo(50,29);g.lineTo(58,43);g.lineTo(50,54);g.lineTo(42,43);});
+    circle(28,79,8);circle(72,79,8);line([[28,79],[72,79]],3,accent);
+  }
+  else if(t===SIEGE){path(()=>{g.moveTo(20,77);g.lineTo(25,30);g.lineTo(75,30);g.lineTo(80,77);g.closePath();});
+    // деревянный каркас башни, крыша и мостовая площадка
+    path(()=>{g.moveTo(24,30);g.lineTo(50,12);g.lineTo(76,30);g.lineTo(69,35);g.lineTo(50,22);g.lineTo(31,35);});
+    line([[29,34],[29,72],[71,72],[71,34]],4,dark);line([[37,34],[37,70],[63,70],[63,34]],3,accent);
+    for(let i=0;i<5;i++){g.fillStyle=mat;g.strokeStyle=edge;g.lineWidth=3;g.fillRect(28+i*9,24,8,10);g.strokeRect(28+i*9,24,8,10);}
+    path(()=>{g.moveTo(39,44);g.lineTo(61,44);g.lineTo(61,66);g.lineTo(39,66);});line([[43,47],[57,63],[43,63],[57,47]],2.5,accent);
+    line([[22,78],[78,78]],4,dark);circle(27,83,6);circle(73,83,6);}
+  else if(t===BALLISTA){line([[50,21],[50,70]],5,accent);line([[21,33],[50,44],[79,33]],5,accent);line([[21,33],[30,22],[40,18],[50,25],[60,18],[70,22],[79,33]],3,light);line([[30,38],[50,57],[70,38]],3,accent);path(()=>{g.moveTo(35,68);g.lineTo(65,68);g.lineTo(72,78);g.lineTo(28,78);});}
+  else { // generic fallback, taper body with weapon silhouette
+    path(()=>{g.moveTo(36,76);g.lineTo(30,59);g.lineTo(40,44);g.lineTo(60,44);g.lineTo(70,59);g.lineTo(64,76);});line([[50,22],[50,76]],3,accent);
+  }
+  // Small type mark on the footplate helps distinguish specialized troops at zoomed-out scale.
+  if ([I_PALADIN,I_XBOW,I_SHIELD,I_CAVALRY,SPEARMAN,STORMER,I_DUELIST,DUELIST,PALADIN,SHIELD,XBOW,CAVALRY,RAM,SIEGE,BALLISTA].includes(t)) {
+    const marks = { [I_PALADIN]:'P', [I_XBOW]:'X', [I_SHIELD]:'S', [I_CAVALRY]:'C', [SPEARMAN]:'L', [STORMER]:'A', [I_DUELIST]:'D', [DUELIST]:'D', [PALADIN]:'P', [SHIELD]:'S', [XBOW]:'X', [CAVALRY]:'C', [RAM]:'R', [SIEGE]:'T', [BALLISTA]:'B' };
+    g.font = `900 ${Math.max(7,size*.105)}px sans-serif`; g.textAlign='center'; g.textBaseline='middle';
+    g.lineWidth=Math.max(1,size*.018); g.strokeStyle='#050505'; g.strokeText(marks[t]||'',cx,y+size*.87);
+    g.fillStyle=white?'#f8e6bf':'#b9d8f0'; g.fillText(marks[t]||'',cx,y+size*.87);
+  }
+  // Fine sculpted grooves and side highlights, kept restrained
+  g.restore();
+  if(IS_PALADIN[t]){g.fillStyle=used?'#c94b38':'#e5b944';g.fillRect(x+size*.83,y+size*.12,size*.075,size*.075);if(used){g.strokeStyle='#5e211a';g.lineWidth=Math.max(1,size*.025);g.beginPath();g.moveTo(x+size*.82,y+size*.12);g.lineTo(x+size*.9,y+size*.2);g.moveTo(x+size*.9,y+size*.12);g.lineTo(x+size*.82,y+size*.2);g.stroke();}}
+  if(t===CAVALRY && used){g.fillStyle='#81715c';g.strokeStyle='#3c3024';g.lineWidth=Math.max(1,size*.025);g.beginPath();g.arc(x+size*.86,y+size*.17,size*.065,0,Math.PI*2);g.fill();g.stroke();g.fillStyle='#e7d0a6';g.font=`bold ${Math.max(5,size*.09)}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('⌛',x+size*.86,y+size*.17);}
+}
+
+/* ---------- Камера. cx, cy — точка доски (в клетках) в центре экрана ---------- */
+const cam = { cell: 30, cx: 13, cy: 20, w: 300, h: 300, flipped: false, mapOn: true };
+const viewX = s => cam.flipped ? 25 - colOf(s) : colOf(s);
+const viewY = s => cam.flipped ? rowOf(s) : 25 - rowOf(s);
+const screenX = vx => (vx - cam.cx) * cam.cell + cam.w / 2;
+const screenY = vy => (vy - cam.cy) * cam.cell + cam.h / 2;
+const minCell = () => Math.max(4, Math.min(cam.w, cam.h) / 26.9);
+const MAX_CELL = 480;
+function clampCamera() {
+  cam.cell = Math.min(MAX_CELL, Math.max(minCell(), cam.cell));
+  for (const [axis, size] of [['cx', cam.w], ['cy', cam.h]]) {
+    const half = size / 2 / cam.cell;
+    // запас по краям, чтобы закреплённые координаты не перекрывали крайние клетки
+    // сверху дополнительный запас, чтобы угловые клетки можно было вывести из-под мини-карты
+    const top = axis === 'cy' && cam.mapOn ? minimapRect().s + 12 : 0;
+    const low = -Math.max(0.5, 24 / cam.cell, top / cam.cell), high = 26 + Math.max(0.5, 24 / cam.cell);
+    if (2 * half >= high - low) cam[axis] = 13;
+    else cam[axis] = Math.min(high - half, Math.max(low + half, cam[axis]));
+  }
+}
+function squareAt(px, py) {
+  const vx = Math.floor((px - cam.w / 2) / cam.cell + cam.cx), vy = Math.floor((py - cam.h / 2) / cam.cell + cam.cy);
+  if (vx < 0 || vx > 25 || vy < 0 || vy > 25) return -1;
+  const c = cam.flipped ? 25 - vx : vx, r = cam.flipped ? vy : 25 - vy;
+  return r * SIZE + c;
+}
+// Если доска видна целиком, мини-карта не нужна и не должна её закрывать
+const wholeVisible = () => cam.cell * 26 <= cam.w + 2 && cam.cell * 26 <= cam.h + 2;
+const minimapRect = () => { const s = Math.round(Math.min(130, cam.w * 0.28, cam.h * 0.35)); return { x: cam.w - s - 6, y: 6, s }; };
+
+/* ---------- Отрисовка кадра ---------- */
+function drawScene(g, view) {
+  const { pos, selected, moves, last, anim, now, settings } = view;
+  const cell = cam.cell;
+  g.fillStyle = '#1b1a18';
+  g.fillRect(0, 0, cam.w, cam.h);
+  const x0 = Math.max(0, Math.floor(cam.cx - cam.w / 2 / cell)), x1 = Math.min(25, Math.ceil(cam.cx + cam.w / 2 / cell));
+  const y0 = Math.max(0, Math.floor(cam.cy - cam.h / 2 / cell)), y1 = Math.min(25, Math.ceil(cam.cy + cam.h / 2 / cell));
+  const X = s => screenX(viewX(s)), Y = s => screenY(viewY(s));
+  const fill = (s, color) => { g.fillStyle = color; g.fillRect(X(s), Y(s), cell + 0.5, cell + 0.5); };
+  const ring = (s, color, width, radius) => {
+    g.beginPath(); g.arc(X(s) + cell / 2, Y(s) + cell / 2, cell * radius, 0, 7);
+    g.lineWidth = width; g.strokeStyle = color; g.stroke();
+  };
+  for (let vy = y0; vy <= y1; vy++) for (let vx = x0; vx <= x1; vx++) {
+    g.fillStyle = (vx + vy) % 2 ? '#c5a36d' : '#e5c992';
+    g.fillRect(screenX(vx), screenY(vy), cell + 0.5, cell + 0.5);
+  }
+  if (last) { fill(last.from, 'rgba(255,235,59,.5)'); fill(last.to, 'rgba(255,235,59,.5)'); }
+
+  // Защитные ауры
+  const aura = s => {
+    const color = pos.b[s] > 0 ? '30,110,220' : '200,70,30';
+    for (const a of ADJ[s]) fill(a, `rgba(${color},.13)`);
+    ring(s, `rgba(${color},.65)`, 1.5, 1.42);
+  };
+  if (settings.auras === 'all') {
+    for (const l of pos.list) for (const s of l) if (IS_PROTECTOR[Math.abs(pos.b[s])]) ring(s, pos.b[s] > 0 ? 'rgba(30,110,220,.3)' : 'rgba(200,70,30,.3)', 1, 1.42);
+  }
+  if (selected >= 0) {
+    fill(selected, 'rgba(255,220,40,.75)');
+    const t = Math.abs(pos.b[selected]);
+    if (IS_PROTECTOR[t] && settings.auras !== 'off') aura(selected);
+    if (SHOT_RANGE[t]) { // радиус стрельбы: до первой фигуры
+      for (let d = 0; d < 4; d++) for (let i = 0; i < RAYS[selected][d].length && i < SHOT_RANGE[t]; i++) {
+        const s = RAYS[selected][d][i];
+        fill(s, 'rgba(128,60,220,.24)');
+        if (pos.b[s]) break;
+      }
+    }
+    if (t === SPEARMAN) {
+      const ray = RAYS[selected][pos.b[selected] > 0 ? 0 : 1];
+      if (ray.length > 1) fill(ray[1], 'rgba(128,60,220,.24)');
+    }
+  }
+  if (view.check >= 0) {
+    const pulse = settings.animations ? 0.75 + 0.2 * Math.sin(now / 180) : 0.8;
+    fill(view.check, `rgba(235,40,30,${pulse})`);
+  }
+
+  // Стена занимает ровно три целых ряда сетки (12, 13, 14).
+  // В проходах ничего не рисуем: под ними остаётся исходная шахматная клетка.
+  const wallRows = [11, 12, 13]; // экранные ряды для board-ranks 12–14
+  for (let vy = wallRows[0]; vy <= wallRows[2]; vy++) {
+    for (let vx = 0; vx < 26; vx++) {
+      const c = cam.flipped ? 25 - vx : vx;
+      if (GATE[c]) continue;
+      const sx = screenX(vx), sy = screenY(vy);
+      // цельная тёмная плитка без рисунка, который мог бы выглядеть как отдельные ворота
+      g.fillStyle = '#34312e';
+      g.fillRect(sx, sy, cell, cell);
+      g.strokeStyle = '#171615';
+      g.lineWidth = Math.max(1, cell * .045);
+      g.strokeRect(sx + g.lineWidth/2, sy + g.lineWidth/2, cell-g.lineWidth, cell-g.lineWidth);
+    }
+  }
+
+  // Фигуры
+  const moving = anim && anim.kind !== 'shot' ? anim.to : -1;
+  for (let vy = y0; vy <= y1; vy++) for (let vx = x0; vx <= x1; vx++) {
+    const c = cam.flipped ? 25 - vx : vx, r = cam.flipped ? vy : 25 - vy, s = r * SIZE + c;
+    const v = pos.b[s];
+    if (!v || s === moving || s === view.drag.from) continue;
+    drawPiece(g, v, screenX(vx), screenY(vy), cell, pos.f[s] & F_USED);
+    if (IS_PROTECTOR[Math.abs(v)] && settings.auras !== 'off' && cell >= 18) {
+      g.beginPath(); g.arc(screenX(vx) + cell / 2, screenY(vy) + cell / 2, cell * 0.49, 0, 7);
+      g.lineWidth = 1; g.strokeStyle = v > 0 ? 'rgba(30,110,220,.7)' : 'rgba(210,80,30,.7)'; g.stroke();
+    }
+  }
+
+  // Доступные действия
+  for (const m of moves) {
+    const x = X(m.to) + cell / 2, y = Y(m.to) + cell / 2;
+    if (m.kind === SHOT || m.kind === SPEAR) {
+      const blocked = pos.outcome(m) === 'blocked';
+      ring(m.to, blocked ? '#9d8bb5' : '#7b2fe0', Math.max(2, cell * 0.09), 0.4);
+      g.beginPath();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(x + dx * cell * 0.28, y + dy * cell * 0.28); g.lineTo(x + dx * cell * 0.52, y + dy * cell * 0.52); }
+      g.stroke();
+    } else if (m.kind === CHARGE) {
+      ring(m.to, '#ff9b24', Math.max(2.5, cell * 0.11), 0.47);
+      g.save(); g.strokeStyle = '#ffb52e'; g.lineWidth = Math.max(2, cell * .07); g.setLineDash([cell*.12,cell*.1]);
+      g.beginPath(); g.moveTo(X(m.from)+cell/2,Y(m.from)+cell/2); g.lineTo(x,y); g.stroke(); g.setLineDash([]); g.restore();
+      g.fillStyle='#ffb52e'; g.beginPath(); g.moveTo(x,y-cell*.23); g.lineTo(x+cell*.18,y); g.lineTo(x,y+cell*.23); g.lineTo(x-cell*.18,y); g.closePath(); g.fill();
+    } else if (m.victim) {
+      ring(m.to, pos.hasSave(m.to) ? '#f2a900' : '#d93025', Math.max(2, cell * 0.1), 0.46);
+    } else {
+      g.beginPath(); g.arc(x, y, cell * (m.kind === CASTLE ? 0.24 : 0.16), 0, 7);
+      g.fillStyle = m.kind === CASTLE ? 'rgba(20,90,200,.75)' : 'rgba(0,0,0,.38)'; g.fill();
+    }
+  }
+
+  if (anim) drawAnimation(g, view);
+  if (view.drag.from >= 0) drawPiece(g, pos.b[view.drag.from], view.drag.x - cell / 2, view.drag.y - cell * 0.85, cell * 1.15, pos.f[view.drag.from] & F_USED);
+
+  // Координаты закреплены у краёв экрана
+  const fs = Math.max(8, Math.min(13, cell * 0.38));
+  g.font = `600 ${fs}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const left = Math.max(0, screenX(0) - fs * 1.7), bottom = Math.min(cam.h - fs * 1.6, screenY(26));
+  g.fillStyle = 'rgba(25,24,22,.78)';
+  g.fillRect(left, Math.max(0, screenY(0)), fs * 1.7, Math.min(cam.h, screenY(26)) - Math.max(0, screenY(0)));
+  g.fillRect(Math.max(0, screenX(0)), bottom, Math.min(cam.w, screenX(26)) - Math.max(0, screenX(0)), fs * 1.6);
+  g.fillStyle = '#e8e6e1';
+  const step = cell < fs * 1.25 ? 2 : 1;
+  for (let vy = y0; vy <= y1; vy++) if (vy % step === 0) g.fillText(cam.flipped ? vy + 1 : 26 - vy, left + fs * 0.85, screenY(vy + 0.5));
+  for (let vx = x0; vx <= x1; vx++) if (vx % step === 0) g.fillText(FILES[cam.flipped ? 25 - vx : vx], screenX(vx + 0.5), bottom + fs * 0.85);
+
+  if (settings.minimap && !wholeVisible()) drawMinimap(g, view);
+}
+
+function drawAnimation(g, view) {
+  const { anim, now, pos } = view, cell = cam.cell;
+  const k = Math.min(1, (now - anim.start) / anim.duration);
+  const ax = screenX(viewX(anim.from)), ay = screenY(viewY(anim.from)), bx = screenX(viewX(anim.to)), by = screenY(viewY(anim.to));
+  const effect = Math.max(0, (k - 0.55) / 0.45);
+  const glow = (x, y, color, r) => {
+    g.beginPath(); g.arc(x + cell / 2, y + cell / 2, cell * r, 0, 7);
+    g.lineWidth = Math.max(2, cell * 0.14); g.strokeStyle = color; g.stroke();
+  };
+  const travel = Math.min(1, k / (anim.kind === 'charge' ? 0.72 : 0.6));
+  // Ударные искры: несколько коротких золотых/красных лучей, синхронных с попаданием.
+  const sparks = (x, y, phase, color = '#ffd36b') => {
+    const fade = Math.max(0, 1 - phase);
+    if (fade <= 0) return;
+    g.save(); g.globalAlpha = fade; g.strokeStyle = color; g.lineWidth = Math.max(1.5, cell * .045); g.lineCap = 'round';
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 + .18, r1 = cell * (.22 + phase * .12), r2 = cell * (.42 + phase * .34);
+      g.beginPath(); g.moveTo(x + cell/2 + Math.cos(a)*r1, y + cell/2 + Math.sin(a)*r1);
+      g.lineTo(x + cell/2 + Math.cos(a)*r2, y + cell/2 + Math.sin(a)*r2); g.stroke();
+    }
+    g.restore();
+  };
+  if (anim.kind === 'charge') {
+    // Галопирующий рывок: пыль по траектории, чуть приподнятый конь, ударный круг.
+    const e = travel * travel * (3 - 2 * travel);
+    const px = ax + (bx - ax) * e, py = ay + (by - ay) * e;
+    if (travel < 1 && anim.victim) drawPiece(g, anim.victim, bx, by, cell, anim.victimUsed);
+    for (let n = 1; n <= 5; n++) {
+      const q = Math.max(0, travel - n * .075), tx = ax + (bx - ax) * q, ty = ay + (by - ay) * q;
+      g.globalAlpha = (1-travel)*.42 + .12; g.fillStyle = '#c9a16a'; g.beginPath(); g.arc(tx+cell*(.22+(n%3)*.1),ty+cell*(.65+(n%2)*.08),cell*(.05+n*.012),0,Math.PI*2);g.fill();
+    }
+    g.globalAlpha = 1;
+    drawPiece(g, travel < 1 ? anim.piece : pos.b[anim.to], px, py-cell*.04*Math.sin(k*Math.PI), cell*1.04, anim.pieceUsed);
+    if (anim.victim && travel >= 1) {
+      const hit = Math.max(0,(k-.72)/.28); g.globalAlpha=1-hit;
+      g.beginPath();g.arc(bx+cell/2,by+cell/2,cell*(.25+hit*.72),0,Math.PI*2);g.strokeStyle='#ffb12b';g.lineWidth=Math.max(2,cell*.12);g.stroke();
+      g.beginPath();g.moveTo(bx+cell*.2,by+cell*.2);g.lineTo(bx+cell*.8,by+cell*.8);g.moveTo(bx+cell*.8,by+cell*.2);g.lineTo(bx+cell*.2,by+cell*.8);g.strokeStyle='#fff0b0';g.lineWidth=Math.max(2,cell*.07);g.stroke();g.globalAlpha=1; sparks(bx,by,hit,'#ffb52e');
+    }
+  } else if (anim.kind === 'shot') {
+    if (travel < 1) {
+      if (anim.victim && anim.outcome === 'capture') drawPiece(g, anim.victim, bx, by, cell, anim.victimUsed);
+      const x = ax + (bx - ax) * travel + cell / 2, y = ay + (by - ay) * travel + cell / 2;
+      const angle = Math.atan2(by - ay, bx - ax), isBallista = Math.abs(anim.piece) === BALLISTA;
+      const color = isBallista ? '#ffb52e' : '#d9e8ff';
+      g.save(); g.translate(x, y); g.rotate(angle);
+      g.shadowColor = color; g.shadowBlur = cell * .24; g.strokeStyle = color; g.fillStyle = color;
+      g.lineWidth = Math.max(2, cell * (isBallista ? .095 : .065)); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(-cell*.48,0); g.lineTo(cell*.2,0); g.stroke();
+      g.beginPath(); g.moveTo(cell*.34,0); g.lineTo(cell*.12,-cell*.12); g.lineTo(cell*.12,cell*.12); g.closePath(); g.fill();
+      if (isBallista) { g.globalAlpha=.55; g.beginPath(); g.arc(-cell*.16,0,cell*.13,0,Math.PI*2); g.fill(); }
+      g.restore();
+    } else if (anim.outcome === 'capture') {
+      g.globalAlpha = 1 - effect;
+      drawPiece(g, anim.victim, bx - cell * effect * 0.2, by - cell * effect * 0.2, cell * (1 + effect * 0.4), anim.victimUsed);
+      glow(bx, by, '#ff6a1f', 0.2 + effect * 0.7);
+      g.globalAlpha = 1;
+    }
+  } else if (anim.outcome === 'saved') { // выпад и возврат
+    const back = Math.sin(Math.min(1, k) * Math.PI) * 0.7;
+    drawPiece(g, anim.piece, ax + (bx - ax) * back, ay + (by - ay) * back, cell, anim.pieceUsed);
+    // жертва уже на доске (она не перемещалась)
+    drawPiece(g, pos.b[anim.to], bx, by, cell, true);
+  } else {
+    if (anim.victim && travel < 1) drawPiece(g, anim.victim, bx, by, cell, anim.victimUsed);
+    const e = travel * travel * (3 - 2 * travel);
+    drawPiece(g, travel < 1 ? anim.piece : pos.b[anim.to], ax + (bx - ax) * e, ay + (by - ay) * e, cell, anim.pieceUsed);
+    if (anim.victim && travel >= 1) { g.globalAlpha = 1 - effect; glow(bx, by, '#d93025', 0.35 + effect * 0.6); g.globalAlpha = 1; }
+    if (anim.promo && travel >= 1) { g.globalAlpha = 1 - effect; glow(bx, by, '#f2b705', 0.3 + effect); g.globalAlpha = 1; }
+  }
+  if (anim.kind === 'move' && anim.victim && travel >= 1 && anim.outcome === 'capture') {
+    const hit = Math.max(0, (k - .58) / .42); g.globalAlpha = 1-hit;
+    g.strokeStyle = '#fff2bd'; g.lineWidth = Math.max(2,cell*.08); g.beginPath();
+    g.moveTo(bx+cell*.24,by+cell*.32);g.lineTo(bx+cell*.76,by+cell*.68);g.moveTo(bx+cell*.74,by+cell*.28);g.lineTo(bx+cell*.28,by+cell*.74);g.stroke();
+    g.strokeStyle='#ff9c2a';g.lineWidth=Math.max(2,cell*.12);g.beginPath();g.arc(bx+cell/2,by+cell/2,cell*(.28+hit*.65),0,Math.PI*2);g.stroke();g.globalAlpha=1; sparks(bx,by,hit,'#fff0b0');
+  }
+  if (Math.abs(anim.piece) === RAM && travel >= .72 && anim.kind !== 'shot') {
+    const hit = Math.min(1, (k - .72) / .28); g.save(); g.globalAlpha = 1-hit;
+    g.strokeStyle = '#d7a15b'; g.lineWidth = Math.max(2, cell*.1); g.beginPath();
+    g.arc(bx+cell/2, by+cell/2, cell*(.22+hit*.55), 0, Math.PI*2); g.stroke();
+    sparks(bx,by,hit,'#d7a15b'); g.restore();
+  }
+  if (travel >= 1 && (anim.outcome === 'saved' || anim.outcome === 'blocked')) { // активация защиты
+    g.globalAlpha = 1 - effect;
+    glow(bx, by, anim.outcome === 'saved' ? '#f2b705' : '#2f8cff', 0.45 + effect * 0.8);
+    g.globalAlpha = 1;
+  }
+}
+
+function drawMinimap(g, view) {
+  const { x, y, s } = minimapRect(), k = s / 26;
+  g.globalAlpha = 0.93;
+  g.fillStyle = '#d7bd88'; g.fillRect(x, y, s, s);
+  for (const l of view.pos.list) for (const sq of l) {
+    g.fillStyle = view.pos.b[sq] > 0 ? '#fff' : '#111';
+    g.fillRect(x + viewX(sq) * k + k * 0.12, y + viewY(sq) * k + k * 0.12, k * 0.76, k * 0.76);
+  }
+  g.fillStyle = '#806443'; for (let vx=0;vx<26;vx++) if(!GATE[cam.flipped?25-vx:vx]) g.fillRect(x+vx*k,y+12.5*k,k,3*k);
+  for(let vx=0;vx<26;vx++) if(GATE[cam.flipped?25-vx:vx]) { for(let rr=0;rr<3;rr++){g.fillStyle=((vx+rr)&1)?'#d8bd88':'#cdb17a';g.fillRect(x+vx*k,y+(12.5+rr)*k,k,k);}}
+  if (view.check >= 0) { g.fillStyle = '#e8281e'; g.fillRect(x + viewX(view.check) * k - 1, y + viewY(view.check) * k - 1, k + 2, k + 2); }
+  const vw = cam.w / cam.cell, vh = cam.h / cam.cell;
+  const left = Math.max(0, cam.cx - vw / 2), top = Math.max(0, cam.cy - vh / 2);
+  g.strokeStyle = '#ffd22e'; g.lineWidth = 2;
+  g.strokeRect(x + left * k, y + top * k, (Math.min(26, cam.cx + vw / 2) - left) * k, (Math.min(26, cam.cy + vh / 2) - top) * k);
+  g.strokeStyle = '#222'; g.lineWidth = 1; g.strokeRect(x - 0.5, y - 0.5, s + 1, s + 1);
+  g.globalAlpha = 1;
+}
+</script>
+<script id="tests">
+/* =====================================================================
+   САМОПРОВЕРКА ПРАВИЛ (меню → «Самопроверка»). Использует тот же движок.
+   ===================================================================== */
+function runTests() {
+  const results = [];
+  const ok = (name, cond) => results.push([name, !!cond]);
+  const sq = Position.sq;
+  const kings = [['A1', KING, F_MOVED], ['Z26', -KING, F_MOVED]];
+  const pos = (extra, turn = WHITE) => Position.custom(kings.concat(extra), turn);
+  const list = (p, from, kind) => p.legalFrom(sq(from)).filter(m => kind === undefined || m.kind === kind).map(m => squareName(m.to)).sort().join(' ');
+  const has = (p, from, to, kind) => p.legalFrom(sq(from)).find(m => m.to === sq(to) && (kind === undefined || m.kind === kind));
+  const count = (p, from) => p.legalFrom(sq(from)).length;
+
+  const start = Position.initial();
+  ok('На старте 156 фигур, по 78 у стороны', start.list[0].length === 78 && start.list[1].length === 78);
+  ok('Ряды 4 и 23 свободны', Array.from({ length: 26 }, (_, c) => start.b[78 + c] || start.b[22 * 26 + c]).every(v => !v));
+  ok('Чёрные ряды 24–25 зеркальны белым 3–2', Array.from({ length: 52 }, (_, i) => i).every(i => {
+    const r = 1 + (i / 26 | 0), c = i % 26;
+    return start.b[r * 26 + c] === -start.b[(25 - r) * 26 + c];
+  }));
+  ok('Король M1, ферзь N1; у чёрных ферзь M26, король N26', start.b[sq('M1')] === KING && start.b[sq('N1')] === QUEEN && start.b[sq('M26')] === -QUEEN && start.b[sq('N26')] === -KING);
+  ok('У каждой стороны 8 пешек', start.list[0].filter(s => start.b[s] === PAWN).length === 8);
+
+  ok('Стена: вертикаль без ворот закрыта', !list(pos([['G13', ROOK]]), 'G13').split(' ').includes('G14') && !has(pos([['G13', ROOK]]), 'G13', 'G14'));
+  ok('Ворота: ладья проходит по широким проёмам', ['C', 'H', 'M', 'S', 'W'].every(f => has(pos([[f + '10', ROOK]]), f + '10', f + '18')));
+  ok('Диагональ проходит только через двойные ворота', has(pos([['H13', BISHOP]]), 'H13', 'I14') && !has(pos([['F13', BISHOP]]), 'F13', 'G14'));
+  ok('Король не шагает сквозь стену', !has(pos([['G13', DUELIST]]), 'G13', 'G14'));
+  ok('Конь перепрыгивает стену', has(pos([['G13', KNIGHT]]), 'G13', 'H15'));
+  ok('Кавалерия не перепрыгивает стену', !has(pos([['G13', CAVALRY]]), 'G13', 'H15'));
+  ok('Кавалерия проходит в ворота', has(pos([['H12', CAVALRY]]), 'H12', 'I14'));
+  const crowd = pos([['F5', CAVALRY], ['F6', PAWN], ['F7', PAWN], ['G7', -ROOK]]);
+  ok('Кавалерия прыгает через фигуры и бьёт на конечной клетке', has(crowd, 'F5', 'G7'));
+  ok('Рывок кавалерии: взятие по прямой на 3 клетки', has(pos([['F5', CAVALRY], ['F8', -ROOK]]), 'F5', 'F8', CHARGE));
+  ok('Рывок не проходит сквозь фигуры', !has(pos([['F5', CAVALRY], ['F6', PAWN], ['F8', -ROOK]]), 'F5', 'F8', CHARGE));
+  ok('Рывок не пересекает стену', !has(pos([['G12', CAVALRY], ['G15', -ROOK]]), 'G12', 'G15', CHARGE));
+  const fatiguePos = pos([['F5', CAVALRY], ['F8', -ROOK]]); fatiguePos.make(has(fatiguePos, 'F5', 'F8', CHARGE)); fatiguePos.flip();
+  ok('После рывка кавалерия устала и не может сразу разгоняться', (fatiguePos.f[sq('F8')] & F_USED) && !fatiguePos.legalFrom(sq('F8')).some(m => m.kind === CHARGE));
+  const normalCav = fatiguePos.legalFrom(sq('F8')).find(m => m.kind === MOVE); if (normalCav) fatiguePos.make(normalCav);
+  ok('Обычный ход снимает усталость кавалерии', normalCav && !(fatiguePos.f[normalCav.to] & F_USED));
+
+  ok('Ладья не прыгает через фигуры', !has(pos([['F5', ROOK], ['F7', PAWN]]), 'F5', 'F8'));
+  ok('Слон и ферзь ходят', count(pos([['F5', BISHOP]]), 'F5') > 10 && count(pos([['F5', QUEEN]]), 'F5') > 30);
+  ok('Осадная башня — до 3 клеток', count(pos([['F6', SIEGE]]), 'F6') === 12);
+  ok('Таран — до 4 клеток', count(pos([['F6', RAM]]), 'F6') === 16);
+  ok('Дуэлянт, паладин, щитоносец — 8 соседних клеток', [DUELIST, PALADIN, SHIELD, I_DUELIST].every(t => count(pos([['F6', t]]), 'F6') === 8));
+  ok('Пешка: 1 или 2 клетки с первого хода', list(pos([['F2', PAWN]]), 'F2') === 'F3 F4' && list(pos([['F5', PAWN, F_MOVED]]), 'F5') === 'F6');
+  ok('Пешка бьёт по диагонали и не ходит назад', list(pos([['F5', PAWN, F_MOVED], ['G6', -ROOK], ['F6', -ROOK]]), 'F5') === 'G6');
+  ok('Пехотный паладин: вперёд, двойной первый ход', list(pos([['F2', I_PALADIN]]), 'F2') === 'F3 F4');
+  ok('Пехотные щитоносец и арбалетчик ходят на 1 вперёд', [I_SHIELD, I_XBOW, SPEARMAN].every(t => list(pos([['F2', t]]), 'F2') === 'F3'));
+  ok('Штурмовик бьёт прямо и по диагонали', list(pos([['F5', STORMER, F_MOVED], ['F6', -ROOK], ['E6', -ROOK]]), 'F5') === 'E6 F6');
+  ok('Пехотная кавалерия: 2 вперёд через фигуру и 1 вбок', list(pos([['F5', I_CAVALRY], ['F6', PAWN]]), 'F5') === 'E5 F7 G5');
+
+  const ballista = [['F6', BALLISTA]];
+  ok('Баллиста ходит на 1 клетку', list(pos(ballista), 'F6', MOVE).split(' ').length === 8);
+  ok('Баллиста стреляет на 5, но не на 6', has(pos(ballista.concat([['F11', -ROOK]])), 'F6', 'F11', SHOT) && !has(pos(ballista.concat([['F12', -ROOK]])), 'F6', 'F12', SHOT));
+  ok('Баллиста не стреляет по диагонали', !has(pos(ballista.concat([['H8', -ROOK]])), 'F6', 'H8', SHOT));
+  ok('Нельзя стрелять сквозь свои и чужие фигуры', !has(pos(ballista.concat([['F7', PAWN], ['F9', -ROOK]])), 'F6', 'F9', SHOT) && !has(pos(ballista.concat([['F7', -PAWN], ['F9', -ROOK]])), 'F6', 'F9', SHOT));
+  ok('Стена блокирует выстрел, ворота пропускают', !has(pos([['G12', BALLISTA], ['G15', -ROOK]]), 'G12', 'G15', SHOT) && has(pos([['H12', BALLISTA], ['H15', -ROOK]]), 'H12', 'H15', SHOT));
+  ok('Арбалетчики стреляют на 3 клетки', [XBOW, I_XBOW].every(t => has(pos([['F6', t], ['F9', -ROOK]]), 'F6', 'F9', SHOT) && !has(pos([['F6', t], ['F10', -ROOK]]), 'F6', 'F10', SHOT)));
+  let p = pos([['F6', BALLISTA], ['F9', -ROOK]]);
+  p.make(has(p, 'F6', 'F9', SHOT));
+  ok('Выстрел уничтожает цель, стрелок на месте, ход переходит', p.b[sq('F6')] === BALLISTA && !p.b[sq('F9')] && p.turn === BLACK);
+  p.unmake();
+  ok('Отмена выстрела восстанавливает позицию', p.b[sq('F9')] === -ROOK && p.turn === WHITE);
+
+  for (const guard of [SHIELD, I_SHIELD, PALADIN, I_PALADIN]) {
+    p = pos([['F6', BALLISTA], ['F9', -ROOK], ['G10', -guard]]);
+    const m = has(p, 'F6', 'F9', SHOT);
+    p.make(m);
+    ok(NAMES[guard] + ': аура отражает выстрел, ход потрачен', p.b[sq('F9')] === -ROOK && p.turn === BLACK);
+  }
+  p = pos([['F8', ROOK], ['F9', -ROOK], ['G10', -SHIELD]]);
+  p.make(has(p, 'F8', 'F9'));
+  ok('Аура не защищает от ближнего боя', p.b[sq('F9')] === ROOK);
+  ok('Аура не проходит сквозь стену', !pos([['G13', -ROOK], ['G14', -SHIELD]]).shielded(sq('G13'), BLACK));
+
+  for (const t of [PALADIN, I_PALADIN]) {
+    p = pos([['F5', ROOK], ['F9', -t]]);
+    p.make(has(p, 'F5', 'F9'));
+    ok(NAMES[t] + ' переживает первое взятие', p.b[sq('F5')] === ROOK && p.b[sq('F9')] === -t && (p.f[sq('F9')] & F_USED) && p.turn === BLACK);
+    p.flip();
+    p.make(has(p, 'F5', 'F9'));
+    ok(NAMES[t] + ' гибнет от второго взятия', p.b[sq('F9')] === ROOK);
+  }
+  p = pos([['F6', BALLISTA], ['F9', -PALADIN]]);
+  p.make(has(p, 'F6', 'F9', SHOT));
+  ok('Паладин переживает и выстрел', p.b[sq('F9')] === -PALADIN && (p.f[sq('F9')] & F_USED));
+
+  p = pos([['F5', SPEARMAN], ['F7', -CAVALRY]]);
+  ok('Копейщик атакует кавалерию через пустую клетку', has(p, 'F5', 'F7', SPEAR));
+  p.make(has(p, 'F5', 'F7', SPEAR));
+  ok('Копейщик остаётся на месте', p.b[sq('F5')] === SPEARMAN && !p.b[sq('F7')]);
+  ok('Копейщик не бьёт сквозь препятствие и не бьёт других', !has(pos([['F5', SPEARMAN], ['F6', PAWN], ['F7', -I_CAVALRY]]), 'F5', 'F7') && !has(pos([['F5', SPEARMAN], ['F7', -ROOK]]), 'F5', 'F7'));
+
+  const checks = (white, king = 'F10') => Position.custom([['A1', KING], [king, -KING]].concat(white), BLACK).inCheck();
+  ok('Шах выстрелом баллисты и арбалетчика', checks([['F5', BALLISTA]]) && checks([['F7', I_XBOW]]));
+  ok('Нет шаха выстрелом сквозь фигуру', !checks([['F5', BALLISTA], ['F7', PAWN]]));
+  ok('Стена закрывает от шаха', !checks([['G13', ROOK]], 'G16') && checks([['H13', ROOK]], 'H16'));
+  ok('Шах конём через стену и пехотной кавалерией через фигуру', checks([['E13', KNIGHT]], 'F15') && checks([['F8', I_CAVALRY], ['F9', PAWN]]));
+  ok('Аура не отменяет шах королю', Position.custom([['A1', KING], ['F10', -KING], ['G11', -SHIELD], ['F5', BALLISTA]], BLACK).inCheck());
+  p = Position.custom([['A1', KING], ['F10', -KING], ['F5', BALLISTA]], BLACK);
+  ok('Под шахом доступны только спасающие ходы', p.legalMoves().length > 0 && p.legalMoves().every(m => { p.make(m); const r = !p.inCheck(BLACK); p.unmake(); return r; }));
+  ok('Короля нельзя уничтожить', !pos([['F5', BALLISTA], ['F8', -KING]]).movesFrom(sq('F5')).some(m => m.to === sq('F8')));
+
+  p = Position.custom([['C1', KING], ['A26', -KING], ['Z26', ROOK], ['Z25', ROOK]], BLACK);
+  ok('Мат определяется', gameStatus(p, []).reason === 'mate' && gameStatus(p, []).winner === WHITE);
+  p = Position.custom([['C1', KING], ['A26', -KING], ['Z25', ROOK], ['B14', ROOK]], BLACK);
+  ok('Пат определяется', gameStatus(p, []).reason === 'stalemate');
+
+  p = pos([['F25', PAWN, F_MOVED]]);
+  ok('Превращение: 6 вариантов без короля', p.legalFrom(sq('F25')).map(m => m.promo).sort().join() === PROMOTIONS.slice().sort().join());
+  ok('Превращаются все 7 видов пехоты', [PAWN, I_PALADIN, I_XBOW, I_SHIELD, SPEARMAN, STORMER, I_DUELIST].every(t => pos([['F25', t, F_MOVED]]).legalFrom(sq('F25')).some(m => m.promo === QUEEN)));
+  ok('Остальные фигуры не превращаются', [CAVALRY, I_CAVALRY, ROOK, RAM, SIEGE, BALLISTA].every(t => pos([['F24', t]]).legalFrom(sq('F24')).every(m => !m.promo)));
+  p.make(has(p, 'F25', 'F26'));
+  ok('Фигура заменяется выбранной', p.b[sq('F26')] === QUEEN);
+
+  const castle = [['M1', KING], ['A1', ROOK], ['Z1', ROOK], ['Z26', -KING]];
+  p = Position.custom(castle);
+  ok('Рокировка: король на 3 клетки в обе стороны', list(p, 'M1', CASTLE) === 'J1 P1');
+  p.make(has(p, 'M1', 'P1', CASTLE));
+  ok('Ладья встаёт по другую сторону короля', p.b[sq('O1')] === ROOK && p.b[sq('P1')] === KING && !p.b[sq('Z1')]);
+  ok('Нет рокировки под шахом и через атакуемое поле', list(Position.custom(castle.concat([['M9', -ROOK]])), 'M1', CASTLE) === '' && list(Position.custom(castle.concat([['N9', -ROOK]])), 'M1', CASTLE) === 'J1' && list(Position.custom(castle.concat([['J9', -ROOK]])), 'M1', CASTLE) === 'P1');
+  ok('Нет рокировки после хода короля', list(Position.custom([['M1', KING, F_MOVED], ['A1', ROOK], ['Z26', -KING]]), 'M1', CASTLE) === '');
+
+  p = pos([['E5', PAWN, F_MOVED], ['F7', -PAWN]], BLACK);
+  p.make(has(p, 'F7', 'F5'));
+  const ep = has(p, 'E5', 'F6', EN_PASSANT);
+  ok('Взятие на проходе доступно', ep);
+  if (ep) { p.make(ep); ok('Взятие на проходе убирает пешку', !p.b[sq('F5')] && p.b[sq('F6')] === PAWN); }
+
+  p = Position.custom([['A1', KING], ['Z26', -KING], ['C5', KNIGHT]]);
+  ok('Ничья: недостаточно материала', gameStatus(p, []).reason === 'material');
+  p = pos([['C5', ROOK]]); p.half = 100;
+  ok('Ничья: 100 полуходов', gameStatus(p, []).reason === 'halfmoves');
+  p = pos([['F5', ROOK], ['T20', -ROOK]]);
+  const rk = [p.key()];
+  for (let i = 0; i < 2; i++) for (const [a, b] of [['F5', 'F6'], ['T20', 'T19'], ['F6', 'F5'], ['T19', 'T20']]) { p.make(has(p, a, b)); rk.push(p.key()); }
+  ok('Ничья: троекратное повторение', gameStatus(p, rk).reason === 'repetition');
+  while (p.stack.length) p.unmake();
+  ok('Отмена всей серии ходов возвращает тот же хеш', p.key() === rk[0]);
+  return results;
+}
+</script>
+<script id="ui">
+/* =====================================================================
+   ИНТЕРФЕЙС: состояние партии, управление, диалоги, звук, сохранение, ИИ
+   ===================================================================== */
+(() => {
+'use strict';
+const SAVE_KEY = 'grandchess26-v1';
+const LEVEL_NAMES = { easy: 'лёгкий', medium: 'средний', hard: 'сложный' };
+const REASONS = {
+  mate: 'мат', stalemate: 'пат', material: 'недостаточно материала', repetition: 'троекратное повторение',
+  halfmoves: '100 полуходов без взятия и продвижения', resign: 'сдача', agreement: 'по согласию'
+};
+const RULES = [null,
+  'Вперёд на 1 (с первого хода на 2), бьёт по диагонали вперёд, взятие на проходе. Превращается.',
+  'Вперёд на 1 (первый ход — 2), бьёт по диагонали. Аура от выстрелов; один раз переживает взятие. Превращается.',
+  'Вперёд на 1, бьёт по диагонали. Стреляет по прямой до 3 клеток. Превращается.',
+  'Вперёд на 1, бьёт по диагонали. Аура защищает соседей от выстрелов. Превращается.',
+  'Ровно на 2 вперёд (можно через фигуру) или на 1 вбок; бьёт там, куда приходит. Не превращается.',
+  'Вперёд на 1, бьёт по диагонали. Кавалерию в 2 клетках прямо впереди поражает, не сходя с места. Превращается.',
+  'Вперёд на 1 (первый ход — 2). Бьёт по диагонали и прямо перед собой. Превращается.',
+  'На 1 в любую сторону. Превращается.',
+  'Буквой «Г», перепрыгивает фигуры и стену.',
+  'По диагонали на любое расстояние. Стену проходит только в двойных воротах.',
+  'По прямой на любое расстояние.',
+  'На 1 в любую сторону, в том числе назад.',
+  'На 1 в любую сторону. Аура защищает соседей от выстрелов; один раз переживает взятие.',
+  'На 1 в любую сторону. Аура защищает соседей от выстрелов.',
+  'На 1 в любую сторону или выстрел по прямой до 3 клеток.',
+  '2 по длинной стороне и 1 вбок, перепрыгивает фигуры. Рывок-взятие по прямой на 3–5 клеток; после него устает и должна сделать обычный ход, прежде чем снова разгоняться.',
+  'По прямой до 4 клеток.',
+  'По прямой до 3 клеток.',
+  'На 1 в любую сторону или выстрел по прямой до 5 клеток.',
+  'По прямой и диагонали на любое расстояние.',
+  'На 1 в любую сторону. Рокировка: на 3 клетки к ладье. Выстрелом не уничтожается.'];
+
+const state = {
+  side: WHITE, level: 'medium',
+  settings: { sound: true, animations: true, auras: 'selected', minimap: true, followAI: false },
+  pos: Position.initial(), keys: [], records: [], status: null, result: null,
+  selected: -1, moves: [], anim: null, drag: { from: -1, x: 0, y: 0 },
+  thinking: false, busy: false, token: 0, cameraMode: false, started: false
+};
+const $ = id => document.getElementById(id);
+const canvas = $('board'), g = canvas.getContext('2d');
+const over = () => !!(state.result || state.status.over);
+const myTurn = () => !over() && !state.busy && !state.thinking && state.pos.turn === state.side;
+
+/* ---------- Отрисовка по требованию (без постоянного цикла) ---------- */
+let frame = 0, pulseTimer = 0;
+function invalidate() { if (!frame) frame = requestAnimationFrame(paint); }
+function paint(now) {
+  frame = 0;
+  cam.mapOn = state.settings.minimap;
+  const last = state.records[state.records.length - 1];
+  const check = state.status.check ? state.pos.king[state.pos.turn > 0 ? 0 : 1] : -1;
+  drawScene(g, { pos: state.pos, selected: state.selected, moves: state.moves, last: last && last.m, anim: state.anim, now: performance.now(), settings: state.settings, check, drag: state.drag });
+  clearTimeout(pulseTimer);
+  if (state.anim) invalidate();
+  else if (check >= 0 && !over() && state.settings.animations && !document.hidden) pulseTimer = setTimeout(invalidate, 90);
+}
+function resize() {
+  const rect = $('main').getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
+  cam.w = rect.width; cam.h = rect.height;
+  canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  clampCamera(); invalidate();
+}
+
+/* ---------- Камера ---------- */
+function bestView() { // своя армия и ближайшая часть поля
+  const king = state.pos.king[state.side > 0 ? 0 : 1];
+  cam.cell = Math.max(150, Math.min(420, Math.min(cam.w / 2.35, cam.h / 2.05)));
+  cam.cx = viewX(king) + 0.5;
+  cam.cy = 26 - cam.h / cam.cell / 2 + 0.7;
+  clampCamera(); invalidate();
+}
+function wholeBoard() { cam.cell = minCell(); cam.cx = cam.cy = 13; clampCamera(); invalidate(); }
+function zoom(factor, px = cam.w / 2, py = cam.h / 2) {
+  const bx = (px - cam.w / 2) / cam.cell + cam.cx, by = (py - cam.h / 2) / cam.cell + cam.cy;
+  cam.cell = Math.min(MAX_CELL, Math.max(minCell(), cam.cell * factor));
+  cam.cx = bx - (px - cam.w / 2) / cam.cell;
+  cam.cy = by - (py - cam.h / 2) / cam.cell;
+  clampCamera(); invalidate();
+}
+function pan(dx, dy) { cam.cx -= dx / cam.cell; cam.cy -= dy / cam.cell; clampCamera(); invalidate(); }
+function reveal(s) { // подвести камеру к клетке, если она не видна
+  const x = screenX(viewX(s) + 0.5), y = screenY(viewY(s) + 0.5);
+  if (x < 20 || x > cam.w - 20 || y < 20 || y > cam.h - 20) { cam.cx = viewX(s) + 0.5; cam.cy = viewY(s) + 0.5; clampCamera(); }
+}
+
+/* ---------- Звук (синтезируется, файлов нет) ---------- */
+let audio = null;
+function unlockAudio() {
+  if (!state.settings.sound) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+  } catch (e) { audio = null; }
+}
+function sound(kind) {
+  if (!state.settings.sound || !audio) return;
+  const patterns = {
+    move: [[360, 0, .055, 'sine', .82]],
+    capture: [[155, 0, .11, 'triangle', 1], [92, .045, .12, 'sawtooth', .35], [520, .035, .045, 'square', .16]],
+    shot: [[760, 0, .055, 'sawtooth', .48], [280, .055, .1, 'triangle', .75], [115, .12, .13, 'sine', .55]],
+    shield: [[920, 0, .07, 'sine', .45], [1280, .065, .1, 'sine', .38]],
+    check: [[460, 0, .09, 'triangle', .6], [620, .095, .14, 'triangle', .7]],
+    end: [[392, 0, .16, 'sine', .65], [494, .16, .16, 'sine', .65], [587, .32, .24, 'sine', .7]],
+    ram: [[115, 0, .15, 'sawtooth', .45], [72, .07, .19, 'triangle', .65]],
+    charge: [[190, 0, .1, 'triangle', .55], [125, .09, .18, 'sawtooth', .42]]
+  };
+  for (const [freq, delay, length, wave, volume] of (patterns[kind] || patterns.move)) {
+    const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime + delay;
+    o.type = wave; o.frequency.setValueAtTime(freq, t);
+    if (kind === 'shot') o.frequency.exponentialRampToValueAtTime(Math.max(70, freq * .45), t + length);
+    v.gain.setValueAtTime(volume * .12, t); v.gain.exponentialRampToValueAtTime(.001, t + length);
+    o.connect(v).connect(audio.destination); o.start(t); o.stop(t + length);
+  }
+}
+
+/* ---------- Сохранение: настройки и список ходов, позиция восстанавливается по правилам ---------- */
+function save() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      v: 1, side: state.side, level: state.level, settings: state.settings, result: state.result,
+      moves: state.records.map(r => [r.m.from, r.m.to, r.m.kind, r.m.promo])
+    }));
+  } catch (e) { /* хранилище недоступно — играем без сохранения */ }
+}
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!d || d.v !== 1) return false;
+    state.side = d.side === BLACK ? BLACK : WHITE;
+    state.level = LEVEL_NAMES[d.level] ? d.level : 'medium';
+    Object.assign(state.settings, d.settings);
+    reset();
+    for (const [from, to, kind, promo] of d.moves) {
+      const m = state.pos.legalFrom(from).find(x => x.to === to && x.kind === kind && x.promo === promo);
+      if (!m) break;
+      apply(m);
+    }
+    state.result = d.result || null;
+    state.status = gameStatus(state.pos, state.keys);
+    return true;
+  } catch (e) { reset(); return false; }
+}
+
+/* ---------- Партия ---------- */
+function reset() {
+  state.pos = Position.initial(); state.keys = [state.pos.key()]; state.records = []; state.result = null;
+  state.selected = -1; state.moves = []; state.anim = null; state.drag.from = -1;
+  state.status = gameStatus(state.pos, state.keys);
+}
+function notation(m, outcome) {
+  if (m.kind === CASTLE) return colOf(m.to) > colOf(m.from) ? 'O-O →Z' : 'O-O →A';
+  const sep = m.kind === SHOT ? '⌖' : m.kind === SPEAR ? '↟' : m.kind === CHARGE ? '⚡×' : m.victim ? '×' : '–';
+  return SHORT[Math.abs(m.piece)] + ' ' + squareName(m.from) + sep + squareName(m.to)
+    + (m.promo ? '=' + SHORT[m.promo] : '') + (m.kind === EN_PASSANT ? ' пр.' : '')
+    + (outcome === 'saved' ? ' (спасён)' : outcome === 'blocked' ? ' (щит)' : '');
+}
+function apply(m) {
+  const victimFlags = state.pos.f[m.victimSq];
+  const u = state.pos.make(m);
+  state.keys.push(state.pos.key());
+  const check = state.pos.inCheck();
+  state.records.push({ m, outcome: u.outcome, victimUsed: victimFlags & F_USED, text: notation(m, u.outcome) + (check ? '+' : '') });
+  return u.outcome;
+}
+function takeBack() { state.pos.unmake(); state.keys.pop(); state.records.pop(); }
+
+function play(m, byAI) {
+  const token = state.token;
+  const info = { from: m.from, to: m.to, piece: m.piece, pieceUsed: state.pos.f[m.from] & F_USED, victim: m.victim, victimUsed: state.pos.f[m.victimSq] & F_USED, promo: m.promo };
+  state.selected = -1; state.moves = [];
+  if (byAI && state.settings.followAI) reveal(m.to);
+  const outcome = apply(m);
+  state.status = gameStatus(state.pos, state.keys);
+  if (state.status.over && state.status.reason === 'mate') state.records[state.records.length - 1].text = state.records[state.records.length - 1].text.replace(/\+?$/, '#');
+  save();
+  const ranged = m.kind === SHOT || m.kind === SPEAR;
+  sound(state.status.over ? 'end' : state.status.check ? 'check' : outcome === 'saved' || outcome === 'blocked' ? 'shield' : ranged ? 'shot' : m.kind === CHARGE ? 'charge' : Math.abs(m.piece) === RAM ? 'ram' : outcome === 'capture' ? 'capture' : 'move');
+  if (outcome === 'saved') toast('Паладин на ' + squareName(m.to) + ' пережил атаку. Способность израсходована.');
+  else if (outcome === 'blocked') toast('Аура защиты отразила выстрел по ' + squareName(m.to) + '. Ход потрачен.');
+  const done = () => {
+    if (token !== state.token) return;
+    state.anim = null; state.busy = false;
+    update();
+    if (over()) showResult();
+    else think();
+  };
+  if (!state.settings.animations) { done(); return; }
+  state.busy = true;
+  state.anim = Object.assign(info, { kind: ranged ? 'shot' : m.kind === CHARGE ? 'charge' : 'move', outcome, start: performance.now(), duration: ranged ? 650 : m.kind === CHARGE ? 760 : Math.abs(m.piece) === RAM ? 560 : outcome === 'move' ? 300 : 500 });
+  if (m.kind === EN_PASSANT) state.anim.victim = 0;
+  update();
+  setTimeout(done, state.anim.duration);
+}
+
+/* ---------- ИИ: Web Worker из Blob с тем же кодом правил ---------- */
+let worker = null, watchdog = 0;
+function recentMoves() {
+  const out = [], n = state.records.length;
+  for (let i = n - 2; i >= 0 && out.length < 3; i -= 2) out.push({ from: state.records[i].m.from, to: state.records[i].m.to });
+  return out;
+}
+function makeWorker() {
+  try {
+    const code = $('engine').textContent + '\n' + $('ai').textContent +
+      '\nonmessage = e => { const d = e.data; postMessage({ token: d.token, move: chooseMove(Position.from(d.position), d.keys, d.level, d.recent) }); };';
+    return new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+  } catch (e) { return null; }
+}
+function stopAI() {
+  state.token++;
+  clearTimeout(watchdog);
+  if (worker && state.thinking) { worker.terminate(); worker = null; }
+  state.thinking = false; state.busy = false; state.anim = null;
+}
+function think() {
+  if (!state.started || over() || state.busy || state.thinking || state.pos.turn === state.side || !$('modal').hidden) return;
+  state.thinking = true; state.selected = -1; state.moves = [];
+  update();
+  const token = state.token, started = Date.now();
+  const finish = result => {
+    if (token !== state.token || !state.thinking) return;
+    clearTimeout(watchdog);
+    setTimeout(() => {
+      if (token !== state.token || !state.thinking) return;
+      state.thinking = false;
+      // ответ ИИ сверяется с легальными ходами движка
+      const legal = state.pos.legalMoves();
+      const m = result && legal.find(x => x.from === result.from && x.to === result.to && x.kind === result.kind && x.promo === result.promo);
+      play(m || legal[0], true);
+    }, Math.max(0, 400 - (Date.now() - started)));
+  };
+  const local = () => setTimeout(() => {
+    if (token !== state.token || !state.thinking) return;
+    finish(chooseMove(Position.from(state.pos.export()), state.keys, state.level, recentMoves(), 1200));
+  }, 80);
+  const fail = () => {
+    if (token !== state.token || !state.thinking) return;
+    clearTimeout(watchdog);
+    if (worker) worker.terminate();
+    worker = null;
+    local();
+  };
+  if (!worker) worker = makeWorker();
+  if (!worker) { local(); return; }
+  worker.onmessage = e => { if (e.data.token === token) finish(e.data.move); };
+  worker.onerror = e => { e.preventDefault(); fail(); };
+  watchdog = setTimeout(fail, LEVELS[state.level].time + 9000);
+  worker.postMessage({ token, position: state.pos.export(), keys: state.keys, level: state.level, recent: recentMoves() });
+}
+
+/* ---------- Панели ---------- */
+function historyHTML() {
+  if (!state.records.length) return '<p style="color:#87847f">Ходов пока нет.</p>';
+  let html = '<div class="moves">';
+  for (let i = 0; i < state.records.length; i += 2) html += `<i>${i / 2 + 1}.</i><span>${state.records[i].text}</span><span>${state.records[i + 1] ? state.records[i + 1].text : ''}</span>`;
+  return html + '</div>';
+}
+function capturedText(color) { // что захватила сторона color
+  const count = {};
+  let points = 0;
+  for (const r of state.records) if (r.outcome === 'capture' && Math.sign(r.m.piece) === color) {
+    const t = Math.abs(r.m.victim);
+    count[t] = (count[t] || 0) + 1; points += VALUE[t] / 100;
+  }
+  const keys = Object.keys(count).sort((a, b) => VALUE[b] - VALUE[a]);
+  return keys.length ? keys.map(t => `${SHORT[t] || 'П'}${count[t] > 1 ? '×' + count[t] : ''}`).join(' ') + ` · ${points}` : '—';
+}
+function describe(s) {
+  const v = state.pos.b[s];
+  if (!v) return '';
+  const t = Math.abs(v);
+  let extra = '';
+  if (IS_PALADIN[t]) extra = state.pos.f[s] & F_USED ? ' <b style="color:#ff7b6b">Спасение израсходовано.</b>' : ' <b style="color:#f2b705">Спасение доступно.</b>';
+  if (state.pos.shielded(s, Math.sign(v)) && t !== KING) extra += ' <b style="color:#7db8ff">Защищён от выстрелов.</b>';
+  return `<b>${v > 0 ? '○' : '●'} ${NAMES[t]} ${squareName(s)}</b> — ${RULES[t]}${extra}`;
+}
+function update() {
+  const status = $('status');
+  status.className = '';
+  const turn = state.pos.turn === WHITE ? 'белых' : 'чёрных';
+  if (state.result) {
+    status.textContent = state.result.winner ? `Победа ${state.result.winner === WHITE ? 'белых' : 'чёрных'}: сдача` : 'Ничья по согласию';
+  } else if (state.status.over) {
+    status.textContent = state.status.winner ? `Мат! Победили ${state.status.winner === WHITE ? 'белые' : 'чёрные'}` : 'Ничья: ' + REASONS[state.status.reason];
+    status.className = 'alert';
+  } else {
+    status.textContent = (state.status.check ? 'Шах! ' : '') + (state.thinking ? 'Компьютер думает…' : `Ход ${turn}`);
+    status.className = state.status.check ? 'alert' : state.thinking ? 'thinking' : '';
+  }
+  $('caps').innerHTML = `<div>Вы (${state.side > 0 ? 'белые' : 'чёрные'}) взяли: ${capturedText(state.side)}</div><div>ИИ (${LEVEL_NAMES[state.level]}) взял: ${capturedText(-state.side)}</div>`;
+  const side = $('side');
+  side.innerHTML = '<h3 style="margin-bottom:6px">История ходов</h3>' + historyHTML();
+  side.scrollTop = side.scrollHeight;
+  $('info').innerHTML = state.selected >= 0 ? describe(state.selected)
+    : 'Коснитесь фигуры, чтобы увидеть ходы и правила. Тяните доску — камера, два пальца — масштаб. ' +
+      (state.records.length ? 'Последний ход: <b>' + state.records[state.records.length - 1].text + '</b>' : '');
+  $('undoBtn').disabled = !canUndo();
+  invalidate();
+}
+let toastTimer = 0;
+function toast(text) {
+  const t = $('toast');
+  t.textContent = text; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ---------- Выбор и ходы ---------- */
+function select(s) {
+  state.selected = s;
+  state.moves = s >= 0 && myTurn() ? state.pos.legalFrom(s) : [];
+  update();
+}
+function tap(s) {
+  if (s < 0) return select(-1);
+  const options = state.moves.filter(m => m.to === s);
+  if (options.length && myTurn()) return choose(options);
+  if (state.cameraMode) { if (state.pos.b[s]) toast(NAMES[Math.abs(state.pos.b[s])] + ' · ' + squareName(s)); return; }
+  select(state.pos.b[s] && s !== state.selected ? s : -1); // чужие фигуры тоже можно изучить
+}
+function choose(options) {
+  const ranged = options.find(m => m.kind === SHOT), melee = options.filter(m => m.kind !== SHOT);
+  if (ranged && melee.length) {
+    return openModal(`<h2>${squareName(ranged.to)}: что сделать?</h2><button class="primary" data-a="shot">⌖ Выстрелить, оставшись на месте</button><button data-a="melee">Атаковать перемещением</button><button data-a="close">Отмена</button>`, {
+      shot: () => { hideModal(); play(ranged); }, melee: () => { hideModal(); choose(melee); }
+    });
+  }
+  if (options[0].promo) return promotion(options);
+  play(options[0]);
+}
+function pieceCanvas(v, size = 44) {
+  return `<canvas data-piece="${v}" width="${size * 3}" height="${size * 3}"></canvas>`;
+}
+function paintPieceCanvases() {
+  for (const c of $('card').querySelectorAll('canvas[data-piece]')) drawPiece(c.getContext('2d'), +c.dataset.piece, 0, 0, c.width, false);
+}
+function promotion(options) {
+  const color = Math.sign(options[0].piece);
+  openModal('<h2>Превращение пехоты</h2><div class="grid3">' +
+    PROMOTIONS.map(t => `<button data-a="pick" data-t="${t}">${pieceCanvas(color * t)}${NAMES[t]}</button>`).join('') +
+    '</div><button data-a="close">Отменить ход</button>', {
+    pick: b => { hideModal(); play(options.find(m => m.promo === +b.dataset.t)); }
+  });
+}
+
+/* ---------- Диалоги ---------- */
+function openModal(html, handlers = {}) {
+  const card = $('card');
+  card.innerHTML = html;
+  $('modal').hidden = false;
+  card.onclick = e => {
+    const b = e.target.closest('button[data-a]');
+    if (!b) return;
+    if (handlers[b.dataset.a]) handlers[b.dataset.a](b);
+    else if (b.dataset.a === 'close') closeModal();
+  };
+  paintPieceCanvases();
+  card.scrollTop = 0;
+}
+const hideModal = () => { $('modal').hidden = true; };
+function closeModal() { hideModal(); think(); }
+function confirmBox(title, text, yes) {
+  openModal(`<h2>${title}</h2><p>${text}</p><div class="row"><button data-a="close">Нет</button><button class="primary" data-a="yes">Да</button></div>`, { yes: () => { hideModal(); yes(); } });
+}
+function newGameDialog() {
+  let side = state.side, level = state.level;
+  const draw = () => openModal(
+    `<h2>Новая партия</h2><h3>Ваш цвет</h3><div class="row">
+    <button data-a="side" data-v="1" class="${side === 1 ? 'on' : ''}">Белые</button><button data-a="side" data-v="-1" class="${side === -1 ? 'on' : ''}">Чёрные</button></div>
+    <h3>Сложность ИИ</h3><div class="row">${['easy', 'medium', 'hard'].map(l => `<button data-a="level" data-v="${l}" class="${l === level ? 'on' : ''}">${{ easy: 'Лёгкий', medium: 'Средний', hard: 'Сложный' }[l]}</button>`).join('')}</div>
+    <button class="primary" data-a="start">Начать партию</button><button data-a="rules">Фигуры и правила</button>${state.started ? '<button data-a="close">Отмена</button>' : ''}`, {
+      side: b => { side = +b.dataset.v; draw(); },
+      level: b => { level = b.dataset.v; draw(); },
+      rules: () => rulesDialog(draw),
+      start: () => { state.side = side; state.level = level; hideModal(); restart(); }
+    });
+  draw();
+}
+function restart() {
+  stopAI(); reset();
+  state.started = true;
+  cam.flipped = state.side === BLACK;
+  save(); update(); bestView(); think();
+}
+function canUndo() {
+  return state.records.some((r, i) => (i % 2 === 0 ? WHITE : BLACK) === state.side);
+}
+function undo() {
+  if (!canUndo()) return;
+  stopAI();
+  state.result = null;
+  do takeBack(); while (state.records.length && state.pos.turn !== state.side); // и ответ ИИ, и ваш ход
+  state.selected = -1; state.moves = [];
+  state.status = gameStatus(state.pos, state.keys);
+  save(); update();
+}
+function resign() {
+  confirmBox('Сдаться?', 'Партия будет засчитана как поражение.', () => {
+    stopAI(); state.result = { winner: -state.side, reason: 'resign' };
+    state.selected = -1; state.moves = []; save(); update(); showResult();
+  });
+}
+function offerDraw() {
+  if (over()) return closeModal();
+  if (!myTurn()) { hideModal(); toast('Предложить ничью можно на своём ходу.'); return think(); }
+  if (acceptsDraw(state.pos, -state.side, state.records.length)) {
+    state.result = { winner: 0, reason: 'agreement' };
+    state.selected = -1; state.moves = []; save(); update(); showResult();
+  } else { hideModal(); toast('Компьютер отклонил ничью.'); }
+}
+function showResult() {
+  const r = state.result || state.status;
+  const title = !r.winner ? 'Ничья' : r.winner === state.side ? 'Победа!' : 'Поражение';
+  const reason = REASONS[r.reason];
+  openModal(`<h2>${title}</h2><p>${reason[0].toUpperCase() + reason.slice(1)} · ходов: ${Math.ceil(state.records.length / 2)}</p>
+    <button class="primary" data-a="new">Новая партия</button><button data-a="again">Рестарт</button>
+    <div class="row"><button data-a="undo" ${canUndo() ? '' : 'disabled'}>Отменить ход</button><button data-a="close">Смотреть доску</button></div>`, {
+    new: newGameDialog, again: () => { hideModal(); restart(); }, undo: () => { hideModal(); undo(); }
+  });
+}
+function menuDialog() {
+  const on = v => v ? 'вкл' : 'выкл';
+  const draw = () => openModal(
+    `<h2>Меню</h2><button class="primary" data-a="close">Продолжить</button>
+    <div class="row"><button data-a="draw" ${over() ? 'disabled' : ''}>Предложить ничью</button><button data-a="resign" ${over() ? 'disabled' : ''}>Сдаться</button></div>
+    <h3>Настройки</h3>
+    <button data-a="sound">Звук: ${on(state.settings.sound)}</button>
+    <button data-a="anim">Анимации: ${on(state.settings.animations)}</button>
+    <button data-a="auras">Ауры защиты: ${{ off: 'скрыты', selected: 'выбранной фигуры', all: 'все' }[state.settings.auras]}</button>
+    <button data-a="map">Мини-карта: ${on(state.settings.minimap)}</button>
+    <button data-a="followAI">Камера за ходом ИИ: ${on(state.settings.followAI)}</button>
+    <h3>Справка</h3>
+    <button data-a="rules">Фигуры и правила</button><button data-a="tests">Самопроверка правил</button>`, {
+      draw: offerDraw, resign,
+      sound: () => { state.settings.sound = !state.settings.sound; unlockAudio(); changed(); },
+      anim: () => { state.settings.animations = !state.settings.animations; changed(); },
+      auras: () => { state.settings.auras = { off: 'selected', selected: 'all', all: 'off' }[state.settings.auras]; changed(); },
+      map: () => { state.settings.minimap = !state.settings.minimap; changed(); },
+      followAI: () => { state.settings.followAI = !state.settings.followAI; changed(); },
+      rules: () => rulesDialog(draw), tests: () => testsDialog(draw)
+    });
+  const changed = () => { save(); invalidate(); draw(); };
+  draw();
+}
+function rulesDialog(back) {
+  const rows = [KING, QUEEN, ROOK, BISHOP, KNIGHT, BALLISTA, SIEGE, RAM, DUELIST, PALADIN, SHIELD, XBOW, CAVALRY, PAWN, I_PALADIN, I_XBOW, I_SHIELD, I_CAVALRY, SPEARMAN, STORMER, I_DUELIST]
+    .map(t => `<div class="legend">${pieceCanvas(t > I_DUELIST || t === PAWN ? t : -t, 36)}<span><b>${NAMES[t]}</b> (${SHORT[t] || 'П'}). ${RULES[t]}</span></div>`).join('');
+  openModal(`<h2>Фигуры и правила</h2><p>Квадратные жетоны — основные фигуры, круглые — пехота. Золотая точка: паладин ещё может спастись, красный крест: уже нет.</p>
+    ${rows}
+    <p style="text-align:left">Стена между рядами 13 и 14. Ворота: C–D, H, M–N, S, W–X. По прямой пройти можно через любые ворота, по диагонали только через двойные. Конь прыгает через стену.</p>
+    <p style="text-align:left">Кавалерия может совершить рывок-взятие по прямой на 3–5 клеток: путь должен быть свободен, конечная клетка занята врагом; стена и проходы учитываются. Рывок отмечен оранжевым; после него кавалерия устает и должна сделать обычный ход, чтобы снова разгоняться. Выстрел и атака копейщика тратят ход. Ауры паладинов и щитоносцев защищают соседей от выстрелов, но не от ближнего боя и не отменяют шах. Мат — победа. Ничья: пат, повторение, 100 полуходов, недостаток материала.</p>
+    <p style="text-align:left">Обозначения на доске: точки — ходы, красное кольцо — взятие, жёлтое — паладин переживёт, фиолетовый прицел — выстрел (бледный — цель под защитой).</p>
+    <button class="primary" data-a="back">Назад</button>`, { back });
+}
+function testsDialog(back) {
+  const results = runTests(), failed = results.filter(r => !r[1]).length;
+  openModal(`<h2>Самопроверка</h2><p>Пройдено ${results.length - failed} из ${results.length}</p>
+    ${results.map(([name, ok]) => `<div class="test ${ok ? '' : 'bad'}">${ok ? '✓' : '✗'} ${name}</div>`).join('')}
+    <button class="primary" data-a="back">Назад</button>`, { back });
+}
+
+/* ---------- Мышь и касания ---------- */
+const pointers = new Map();
+let gesture = null; // { type: 'press' | 'pan' | 'drag' | 'pinch' | 'map', ... }
+const local = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+function inMinimap(p) { const m = minimapRect(); return state.settings.minimap && !wholeVisible() && p.x >= m.x && p.x <= m.x + m.s && p.y >= m.y && p.y <= m.y + m.s; }
+function jump(p) {
+  const m = minimapRect();
+  cam.cx = (p.x - m.x) / m.s * 26; cam.cy = (p.y - m.y) / m.s * 26;
+  if (cam.cell < 100) cam.cell = 150;
+  clampCamera(); invalidate();
+}
+function pinchData() {
+  const [a, b] = [...pointers.values()];
+  return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+canvas.addEventListener('pointerdown', e => {
+  unlockAudio();
+  const p = local(e);
+  pointers.set(e.pointerId, p);
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* не критично */ }
+  state.drag.from = -1;
+  if (pointers.size >= 2) { gesture = Object.assign({ type: 'pinch' }, pinchData()); invalidate(); return; }
+  if (inMinimap(p)) { gesture = { type: 'map' }; jump(p); return; }
+  gesture = { type: 'press', x: p.x, y: p.y, px: p.x, py: p.y, square: squareAt(p.x, p.y) };
+});
+canvas.addEventListener('pointermove', e => {
+  const p = local(e);
+  if (!pointers.has(e.pointerId)) { if (e.pointerType === 'mouse') { const s = squareAt(p.x, p.y); $('hover').innerHTML = s >= 0 ? describe(s) : ''; } return; }
+  pointers.set(e.pointerId, p);
+  if (!gesture) return;
+  if (gesture.type === 'pinch') {
+    if (pointers.size < 2) return;
+    const now = pinchData();
+    pan(now.x - gesture.x, now.y - gesture.y);
+    zoom(now.d / gesture.d, now.x, now.y);
+    Object.assign(gesture, now);
+  } else if (gesture.type === 'map') jump(p);
+  else {
+    if (gesture.type === 'press' && Math.hypot(p.x - gesture.x, p.y - gesture.y) > 8) {
+      const s = gesture.square;
+      const own = !state.cameraMode && s >= 0 && myTurn() && state.pos.b[s] * state.side > 0 && (cam.cell >= 24 || s === state.selected);
+      gesture.type = own ? 'drag' : 'pan';
+      if (own) { select(s); state.drag.from = s; }
+    }
+    if (gesture.type === 'pan') pan(p.x - gesture.px, p.y - gesture.py);
+    if (gesture.type === 'drag') { state.drag.x = p.x; state.drag.y = p.y; invalidate(); }
+    gesture.px = p.x; gesture.py = p.y;
+  }
+});
+function release(e, cancelled) {
+  if (!pointers.has(e.pointerId)) return;
+  const p = local(e);
+  pointers.delete(e.pointerId);
+  if (!gesture) return;
+  if (gesture.type === 'pinch') { if (!pointers.size) gesture = null; return; }
+  const g0 = gesture;
+  gesture = null;
+  state.drag.from = -1;
+  if (!cancelled && g0.type === 'press') {
+    if (cam.cell < 15 && !state.cameraMode) { // слишком мелко для точного выбора — сначала приближаем
+      zoom(30 / cam.cell, p.x, p.y);
+    } else tap(g0.square);
+  } else if (!cancelled && g0.type === 'drag') {
+    // фигура рисуется чуть выше пальца — целимся по ней
+    const target = squareAt(p.x, p.y - cam.cell * 0.35);
+    const options = state.moves.filter(m => m.to === target);
+    if (options.length && myTurn()) choose(options);
+  }
+  invalidate();
+}
+// без этого браузер после касания шлёт «клик» в только что открытый диалог
+canvas.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+canvas.addEventListener('pointerup', e => release(e, false));
+canvas.addEventListener('pointercancel', e => release(e, true));
+canvas.addEventListener('pointerleave', () => { $('hover').innerHTML = ''; });
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const p = local(e);
+  zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), p.x, p.y);
+}, { passive: false });
+for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, e => e.preventDefault());
+
+document.addEventListener('keydown', e => {
+  if (!$('modal').hidden) { if (e.key === 'Escape' && state.started) closeModal(); return; }
+  const k = e.key.toLowerCase();
+  const actions = {
+    arrowleft: () => pan(80, 0), arrowright: () => pan(-80, 0), arrowup: () => pan(0, 80), arrowdown: () => pan(0, -80),
+    '+': () => zoom(1.2), '=': () => zoom(1.2), '-': () => zoom(1 / 1.2), 0: wholeBoard, h: bestView, р: bestView,
+    c: toggleCamera, с: toggleCamera, m: toggleMap, ь: toggleMap, z: undo, я: undo, escape: () => select(-1)
+  };
+  if (actions[k]) { e.preventDefault(); actions[k](); }
+});
+function toggleCamera() {
+  state.cameraMode = !state.cameraMode;
+  $('camMode').classList.toggle('on', state.cameraMode);
+  if (state.cameraMode) select(-1);
+  toast(state.cameraMode ? 'Режим камеры: фигуры не выбираются.' : 'Режим игры.');
+}
+function toggleMap() { state.settings.minimap = !state.settings.minimap; save(); invalidate(); }
+
+async function toggleFullscreen() {
+  const root = document.documentElement;
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (root.requestFullscreen) await root.requestFullscreen();
+    else { document.body.classList.toggle('pseudo-fullscreen'); }
+  } catch (e) { document.body.classList.toggle('pseudo-fullscreen'); }
+  invalidate();
+}
+
+document.addEventListener('fullscreenchange', () => {
+  $('fullBtn').classList.toggle('on', !!document.fullscreenElement || document.body.classList.contains('pseudo-fullscreen'));
+  setTimeout(resize, 100);
+});
+
+function init() {
+  const restored = load();
+  if (!restored) reset();
+  state.started = restored;
+  cam.flipped = state.side === BLACK;
+  $('zoomIn').onclick = () => zoom(1.3);
+  $('zoomOut').onclick = () => zoom(1 / 1.3);
+  $('zoomBest').onclick = bestView;
+  $('zoomAll').onclick = wholeBoard;
+  $('camMode').onclick = toggleCamera;
+  $('mapBtn').onclick = toggleMap;
+  $('fullBtn').onclick = toggleFullscreen;
+  $('undoBtn').onclick = undo;
+  $('restartBtn').onclick = () => state.records.length ? confirmBox('Рестарт', 'Начать эту партию заново?', restart) : restart();
+  $('newBtn').onclick = newGameDialog;
+  $('menuBtn').onclick = menuDialog;
+  $('historyBtn').onclick = () => {
+    openModal(`<h2>История ходов</h2>${historyHTML()}<p style="text-align:left">Вы взяли: ${capturedText(state.side)}<br>ИИ взял: ${capturedText(-state.side)}</p><button class="primary" data-a="close">Закрыть</button>`);
+    $('card').scrollTop = $('card').scrollHeight;
+  };
+  document.addEventListener('pointerdown', unlockAudio, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state.started) save(); } else invalidate(); });
+  window.addEventListener('pagehide', () => { if (state.started) save(); });
+  update();
+  new ResizeObserver(() => resize()).observe($('main'));
+  resize();
+  bestView();
+  if (!restored) newGameDialog();
+  else if (over()) showResult();
+  else think();
+}
+init();
+})();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').then(reg => reg.update()).catch(()=>{}));
+}
+</script>
+</body>
+</html>

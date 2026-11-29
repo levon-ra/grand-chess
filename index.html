@@ -152,7 +152,7 @@ footer button#menuBtn{background:linear-gradient(180deg,#3b4650,#252c32);border-
 #renderDebug{position:absolute;left:5px;right:5px;bottom:5px;z-index:40;display:none;background:#7a1717;color:white;font:12px/1.35 monospace;padding:6px;border-radius:6px;white-space:pre-wrap;pointer-events:none}
 
 
-/* GRAND CHESS 1.6.9 — selectable interface skins */
+/* GRAND CHESS 1.6.10 — selectable interface skins */
 body.ui-medieval{--ui-bg:#211e1a;--ui-panel:#302a23;--ui-panel2:#40372d;--ui-line:#806b4b;--ui-text:#f2e6d0;--ui-accent:#c7a56c}
 body.ui-parchment{--ui-bg:#29231b;--ui-panel:#493b2b;--ui-panel2:#655039;--ui-line:#b99a69;--ui-text:#f7e8c9;--ui-accent:#dfbd7d}
 body.ui-obsidian{--ui-bg:#11151b;--ui-panel:#1c232d;--ui-panel2:#293342;--ui-line:#526477;--ui-text:#e5edf5;--ui-accent:#8eb8d9}
@@ -169,7 +169,7 @@ body[class*="ui-"] #caps{background:var(--ui-panel);color:var(--ui-text);border-
 </head>
 <body>
 <div id="app">
-  <header><b>GRAND CHESS. <small id="versionLabel" style="font-size:.65em;color:#d9ad57;letter-spacing:.12em">1.6.9</small></b><span id="status"></span></header>
+  <header><b>GRAND CHESS. <small id="versionLabel" style="font-size:.65em;color:#d9ad57;letter-spacing:.12em">1.6.10</small></b><span id="status"></span></header>
   <div id="caps"></div>
   <div id="main">
     <canvas id="board"></canvas>
@@ -1039,7 +1039,7 @@ function drawPieceVector(g,v,x,y,size,used){
 
 // Пиксельный рендер: рисуем исходную детальную форму в чистом offscreen-буфере,
 // затем уменьшаем с nearest-neighbour. Это даёт ровные пиксельные края без шума.
-// 1.6.9 stability rollback: direct vector rendering, no offscreen pixel-sprite canvases.
+// 1.6.10 stability rollback: direct vector rendering, no offscreen pixel-sprite canvases.
 function drawPiece(g,v,x,y,size,used){
   if(!g || !Number.isFinite(v) || !Number.isFinite(size) || size < 7) return;
   drawPieceVector(g,v,x,y,size,used);
@@ -1051,15 +1051,18 @@ const viewX = s => cam.flipped ? SIZE-1-colOf(s) : colOf(s);
 const viewY = s => cam.flipped ? rowOf(s) : SIZE-1-rowOf(s);
 const screenX = vx => (vx - cam.cx) * cam.cell + cam.w / 2;
 const screenY = vy => (vy - cam.cy) * cam.cell + cam.h / 2;
-const minCell = () => Math.max(4, Math.min(cam.w, cam.h) / (SIZE+0.9));
+const minCell = () => Math.max(4, Math.min(cam.w, cam.h) / SIZE);
 const MAX_CELL = 480;
 function clampCamera() {
-  // Camera bounds are based on the board itself, not on the minimap overlay.
-  // This lets the user pan all the way to the bottom/edges even in portrait view.
+  // Keep the viewport bounded by the board edges. When zoomed in, the camera
+  // center must stay at least half a viewport inside each edge; this prevents
+  // blank space and makes the full board reachable by dragging in either axis.
   cam.cell = Math.min(MAX_CELL, Math.max(minCell(), cam.cell));
   const halfX = cam.w / (2 * cam.cell), halfY = cam.h / (2 * cam.cell);
-  cam.cx = halfX >= SIZE / 2 ? SIZE / 2 : Math.max(0, Math.min(SIZE, cam.cx));
-  cam.cy = halfY >= SIZE / 2 ? SIZE / 2 : Math.max(0, Math.min(SIZE, cam.cy));
+  const minX = Math.min(SIZE / 2, halfX), maxX = Math.max(SIZE / 2, SIZE - halfX);
+  const minY = Math.min(SIZE / 2, halfY), maxY = Math.max(SIZE / 2, SIZE - halfY);
+  cam.cx = Math.max(minX, Math.min(maxX, cam.cx));
+  cam.cy = Math.max(minY, Math.min(maxY, cam.cy));
 }
 function squareAt(px, py) {
   const vx = Math.floor((px - cam.w / 2) / cam.cell + cam.cx), vy = Math.floor((py - cam.h / 2) / cam.cell + cam.cy);
@@ -1929,7 +1932,7 @@ async function checkAppUpdate(){
     await reg.update();
     if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});toast('Обновление найдено. Перезапускаем…');return;}
     if(reg.installing){toast('Обновление загружается. Перезапусти приложение чуть позже.');return;}
-    toast('У тебя установлена последняя версия 1.6.9');
+    toast('У тебя установлена последняя версия 1.6.10');
   }catch(e){toast('Не удалось проверить обновление. Проверь интернет.');}
 }
 function visualPickerDialog(kind, back=menuDialog) {
@@ -1974,7 +1977,7 @@ function menuDialog() {
     <button data-a="layout">Режим: ${MODE().name} · ${SIZE}×${SIZE} · изменить</button>
     ${MODE().walls ? `<button data-a="passages">🧱 Боковые проходы: ${on(state.settings.sidePassages)} · переключить</button>` : ''}
     <button data-a="update">⟳ Проверить обновление приложения</button>
-    <button data-a="patch">📋 Что нового в 1.6.9</button>
+    <button data-a="patch">📋 Что нового в 1.6.10</button>
     <button data-a="sound">Звук: ${on(state.settings.sound)}</button>
     <button data-a="anim">Анимации: ${on(state.settings.animations)}</button>
     <button data-a="auras">Ауры защиты: ${{ off: 'скрыты', selected: 'выбранной фигуры', all: 'все' }[state.settings.auras]}</button>
@@ -1990,7 +1993,7 @@ function menuDialog() {
 
       layout: () => { hideModal(); newGameDialog(); },
       passages: () => { state.settings.sidePassages=!state.settings.sidePassages; SIDE_PASSAGES_ENABLED=state.settings.sidePassages; changed(); toast(state.settings.sidePassages?'Открыты боковые проходы (по 3 клетки)':'Боковые проходы закрыты'); },
-      patch: () => openModal('<h2>GRAND CHESS 1.6.9</h2><p>Восстановлена стабильная векторная отрисовка фигур; пиксельный рендер временно отключён.</p><p>Добавлен полный обзор доски при запуске на мобильных экранах. Доступны три стиля фигур и четыре темы интерфейса.</p><p>Настройки сохраняются между запусками.</p><button class="primary" data-a="back">Назад</button>', {back:draw}),
+      patch: () => openModal('<h2>GRAND CHESS 1.6.10</h2><p>Восстановлена стабильная векторная отрисовка фигур; пиксельный рендер временно отключён.</p><p>Добавлен полный обзор доски при запуске на мобильных экранах. Доступны три стиля фигур и четыре темы интерфейса.</p><p>Настройки сохраняются между запусками.</p><button class="primary" data-a="back">Назад</button>', {back:draw}),
       update: checkAppUpdate,
       sound: () => { state.settings.sound = !state.settings.sound; unlockAudio(); changed(); },
       anim: () => { state.settings.animations = !state.settings.animations; changed(); },

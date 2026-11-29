@@ -92,7 +92,7 @@ button.on{border-color:#a4d16e;background:linear-gradient(180deg,#52743a,#3a512b
 
 body.pseudo-fullscreen{position:fixed;inset:0;width:100vw;height:100dvh;overflow:hidden;z-index:9999}body.pseudo-fullscreen #app{height:100dvh;padding-top:env(safe-area-inset-top)}body.pseudo-fullscreen header,body.pseudo-fullscreen #caps{display:none}body.pseudo-fullscreen #main{min-height:0}body.pseudo-fullscreen footer{padding-bottom:env(safe-area-inset-bottom)}
 
-/* GRAND CHESS 1.4.3 — cohesive visual pass */
+/* GRAND CHESS 1.4.4 — cohesive visual pass */
 :root{--gold:#d5b77e;--gold-bright:#f0d49a;--panel:#282521;--panel-hi:#37322b;--stroke:#665744;--ink:#171614}
 html,body{background:radial-gradient(ellipse at 50% -15%,#4a4031 0%,#24221e 40%,#141311 100%);}
 #app{background:linear-gradient(180deg,#292621,#1c1a18);}
@@ -135,7 +135,7 @@ footer button#menuBtn{background:linear-gradient(180deg,#3b4650,#252c32);border-
 @media(min-width:900px){footer{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}footer button{font-size:13px}#tools{grid-template-columns:1fr}}
 
 
-/* 1.4.3 mobile canvas recovery + render diagnostics */
+/* 1.4.4 mobile canvas recovery + render diagnostics */
 @media(max-width:899px){
  html,body{height:100%;min-height:100%;overflow:hidden}
  #app{display:flex;flex-direction:column;height:100dvh;min-height:0;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
@@ -151,7 +151,7 @@ footer button#menuBtn{background:linear-gradient(180deg,#3b4650,#252c32);border-
 </head>
 <body>
 <div id="app">
-  <header><b>GRAND CHESS. <small id="versionLabel" style="font-size:.65em;color:#d9ad57;letter-spacing:.12em">1.4.3</small></b><span id="status"></span></header>
+  <header><b>GRAND CHESS. <small id="versionLabel" style="font-size:.65em;color:#d9ad57;letter-spacing:.12em">1.4.4</small></b><span id="status"></span></header>
   <div id="caps"></div>
   <div id="main">
     <canvas id="board"></canvas>
@@ -1031,7 +1031,7 @@ const BOARD_THEMES = {
  ocean:{name:'Океан',light:'#d3e2e8',dark:'#7299b4',wall:'#263744',grid:'#17232c',accent:'#9dc5e2'},
  rose:{name:'Розовый мрамор',light:'#f0d7d9',dark:'#bd8c9b',wall:'#49323c',grid:'#241923',accent:'#e4b2c2'}
 };
-function boardTheme(){return BOARD_THEMES[state.settings.boardTheme]||BOARD_THEMES.classic;}
+function boardTheme(){const key=state&&state.settings&&state.settings.boardTheme;return BOARD_THEMES[key]||BOARD_THEMES.classic;}
 /* ---------- Отрисовка кадра ---------- */
 function drawScene(g, view) {
   const { pos, selected, moves, last, anim, now, settings } = view;
@@ -1467,17 +1467,6 @@ function paint(now) {
     if (dbg) dbg.style.display='none';
   } catch (err) {
     if (dbg) { dbg.style.display='block'; dbg.textContent='RENDER ERROR: '+(err && err.stack || err)+'\nCanvas '+canvas.width+'×'+canvas.height+'; main '+cam.w+'×'+cam.h; }
-    // Minimal emergency renderer so the board remains playable if the themed renderer throws.
-    try {
-      g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,canvas.width,canvas.height);
-      const dpr=Math.min(3,window.devicePixelRatio||1); g.setTransform(dpr,0,0,dpr,0,0);
-      g.fillStyle='#252525';g.fillRect(0,0,cam.w,cam.h);
-      const cell=Math.max(8,Math.min(cam.w/8,cam.h/10));
-      const startX=Math.max(0,Math.floor(cam.cx-cam.w/(2*cell))),endX=Math.min(25,Math.ceil(cam.cx+cam.w/(2*cell)));
-      const startY=Math.max(0,Math.floor(cam.cy-cam.h/(2*cell))),endY=Math.min(25,Math.ceil(cam.cy+cam.h/(2*cell)));
-      for(let yy=startY;yy<=endY;yy++)for(let xx=startX;xx<=endX;xx++){g.fillStyle=(xx+yy)%2?'#8a9b69':'#e5d6b7';g.fillRect((xx-cam.cx)*cell+cam.w/2,(yy-cam.cy)*cell+cam.h/2,cell+1,cell+1);}
-      for(const list of state.pos.list)for(const sq of list){const vx=viewX(sq),vy=viewY(sq),x=(vx-cam.cx)*cell+cam.w/2,y=(vy-cam.cy)*cell+cam.h/2;g.fillStyle=state.pos.b[sq]>0?'#f8f2e7':'#222';g.strokeStyle=state.pos.b[sq]>0?'#222':'#f3e7d2';g.lineWidth=1.5;g.beginPath();g.arc(x+cell/2,y+cell/2,cell*.34,0,Math.PI*2);g.fill();g.stroke();g.fillStyle=state.pos.b[sq]>0?'#222':'#fff';g.font=`bold ${Math.max(9,cell*.28)}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(SHORT[Math.abs(state.pos.b[sq])]||'?',x+cell/2,y+cell/2);}
-    } catch (fallbackErr) { if(dbg)dbg.textContent+='\nFallback failed: '+fallbackErr; }
   }
   clearTimeout(pulseTimer);
   if (state.anim) invalidate();
@@ -1560,7 +1549,9 @@ function load() {
     state.settings.armyLayout = ARMY_LAYOUT;
     state.side = d.side === BLACK ? BLACK : WHITE;
     state.level = LEVEL_NAMES[d.level] ? d.level : 'medium';
-    Object.assign(state.settings, d.settings);
+    if (d.settings && typeof d.settings === 'object') Object.assign(state.settings, d.settings);
+    if (!BOARD_THEMES[state.settings.boardTheme]) state.settings.boardTheme = 'classic';
+    if (!['off','selected','all'].includes(state.settings.auras)) state.settings.auras = 'selected';
     reset();
     for (const [from, to, kind, promo] of d.moves) {
       const m = state.pos.legalFrom(from).find(x => x.to === to && x.kind === kind && x.promo === promo);
@@ -1862,7 +1853,7 @@ async function checkAppUpdate(){
     await reg.update();
     if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});toast('Обновление найдено. Перезапускаем…');return;}
     if(reg.installing){toast('Обновление загружается. Перезапусти приложение чуть позже.');return;}
-    toast('У тебя установлена последняя версия 1.4.3');
+    toast('У тебя установлена последняя версия 1.4.4');
   }catch(e){toast('Не удалось проверить обновление. Проверь интернет.');}
 }
 function menuDialog() {
@@ -1874,7 +1865,7 @@ function menuDialog() {
     <button data-a="theme">🎨 Тема доски: ${boardTheme().name} · сменить</button>
     <button data-a="layout">Армия: ${ARMY_LAYOUTS[ARMY_LAYOUT].name} · изменить</button>
     <button data-a="update">⟳ Проверить обновление приложения</button>
-    <button data-a="patch">📋 Что нового в 1.4.3</button>
+    <button data-a="patch">📋 Что нового в 1.4.4</button>
     <button data-a="sound">Звук: ${on(state.settings.sound)}</button>
     <button data-a="anim">Анимации: ${on(state.settings.animations)}</button>
     <button data-a="auras">Ауры защиты: ${{ off: 'скрыты', selected: 'выбранной фигуры', all: 'все' }[state.settings.auras]}</button>
@@ -1885,7 +1876,7 @@ function menuDialog() {
       draw: offerDraw, resign,
       theme: () => { const ids=Object.keys(BOARD_THEMES), i=ids.indexOf(state.settings.boardTheme); state.settings.boardTheme=ids[(i+1)%ids.length]; changed(); toast('Тема: '+boardTheme().name); },
       layout: () => { hideModal(); newGameDialog(); },
-      patch: () => openModal('<h2>GRAND CHESS 1.4.3</h2><p>Добавлены темы доски, варианты стартовой армии, обновлённый нижний блок управления и проверка обновлений приложения.</p><p>Следующий этап — отдельная архитектурная переработка размеров доски: движок сейчас построен строго на 26×26.</p><button class="primary" data-a="back">Назад</button>', {back:draw}),
+      patch: () => openModal('<h2>GRAND CHESS 1.4.4</h2><p>Добавлены темы доски, варианты стартовой армии, обновлённый нижний блок управления и проверка обновлений приложения.</p><p>Следующий этап — отдельная архитектурная переработка размеров доски: движок сейчас построен строго на 26×26.</p><button class="primary" data-a="back">Назад</button>', {back:draw}),
       update: checkAppUpdate,
       sound: () => { state.settings.sound = !state.settings.sound; unlockAudio(); changed(); },
       anim: () => { state.settings.animations = !state.settings.animations; changed(); },

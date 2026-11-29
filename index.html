@@ -152,7 +152,7 @@ footer button#menuBtn{background:linear-gradient(180deg,#3b4650,#252c32);border-
 #renderDebug{position:absolute;left:5px;right:5px;bottom:5px;z-index:40;display:none;background:#7a1717;color:white;font:12px/1.35 monospace;padding:6px;border-radius:6px;white-space:pre-wrap;pointer-events:none}
 
 
-/* GRAND CHESS 1.6.4 — selectable interface skins */
+/* GRAND CHESS 1.6.5 — selectable interface skins */
 body.ui-medieval{--ui-bg:#211e1a;--ui-panel:#302a23;--ui-panel2:#40372d;--ui-line:#806b4b;--ui-text:#f2e6d0;--ui-accent:#c7a56c}
 body.ui-parchment{--ui-bg:#29231b;--ui-panel:#493b2b;--ui-panel2:#655039;--ui-line:#b99a69;--ui-text:#f7e8c9;--ui-accent:#dfbd7d}
 body.ui-obsidian{--ui-bg:#11151b;--ui-panel:#1c232d;--ui-panel2:#293342;--ui-line:#526477;--ui-text:#e5edf5;--ui-accent:#8eb8d9}
@@ -169,7 +169,7 @@ body[class*="ui-"] #caps{background:var(--ui-panel);color:var(--ui-text);border-
 </head>
 <body>
 <div id="app">
-  <header><b>GRAND CHESS. <small id="versionLabel" style="font-size:.65em;color:#d9ad57;letter-spacing:.12em">1.6.4</small></b><span id="status"></span></header>
+  <header><b>GRAND CHESS. <small id="versionLabel" style="font-size:.65em;color:#d9ad57;letter-spacing:.12em">1.6.5</small></b><span id="status"></span></header>
   <div id="caps"></div>
   <div id="main">
     <canvas id="board"></canvas>
@@ -1039,7 +1039,7 @@ function drawPieceVector(g,v,x,y,size,used){
 
 // Пиксельный рендер: рисуем исходную детальную форму в чистом offscreen-буфере,
 // затем уменьшаем с nearest-neighbour. Это даёт ровные пиксельные края без шума.
-// 1.6.4 stability rollback: direct vector rendering, no offscreen pixel-sprite canvases.
+// 1.6.5 stability rollback: direct vector rendering, no offscreen pixel-sprite canvases.
 function drawPiece(g,v,x,y,size,used){
   if(!g || !Number.isFinite(v) || !Number.isFinite(size) || size < 7) return;
   drawPieceVector(g,v,x,y,size,used);
@@ -1922,7 +1922,7 @@ async function checkAppUpdate(){
     await reg.update();
     if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});toast('Обновление найдено. Перезапускаем…');return;}
     if(reg.installing){toast('Обновление загружается. Перезапусти приложение чуть позже.');return;}
-    toast('У тебя установлена последняя версия 1.6.4');
+    toast('У тебя установлена последняя версия 1.6.5');
   }catch(e){toast('Не удалось проверить обновление. Проверь интернет.');}
 }
 function menuDialog() {
@@ -1937,7 +1937,7 @@ function menuDialog() {
     <button data-a="layout">Режим: ${MODE().name} · ${SIZE}×${SIZE} · изменить</button>
     ${MODE().walls ? `<button data-a="passages">🧱 Боковые проходы: ${on(state.settings.sidePassages)} · переключить</button>` : ''}
     <button data-a="update">⟳ Проверить обновление приложения</button>
-    <button data-a="patch">📋 Что нового в 1.6.4</button>
+    <button data-a="patch">📋 Что нового в 1.6.5</button>
     <button data-a="sound">Звук: ${on(state.settings.sound)}</button>
     <button data-a="anim">Анимации: ${on(state.settings.animations)}</button>
     <button data-a="auras">Ауры защиты: ${{ off: 'скрыты', selected: 'выбранной фигуры', all: 'все' }[state.settings.auras]}</button>
@@ -1953,7 +1953,7 @@ function menuDialog() {
 
       layout: () => { hideModal(); newGameDialog(); },
       passages: () => { state.settings.sidePassages=!state.settings.sidePassages; SIDE_PASSAGES_ENABLED=state.settings.sidePassages; changed(); toast(state.settings.sidePassages?'Открыты боковые проходы (по 3 клетки)':'Боковые проходы закрыты'); },
-      patch: () => openModal('<h2>GRAND CHESS 1.6.4</h2><p>Восстановлена стабильная векторная отрисовка фигур; пиксельный рендер временно отключён.</p><p>Добавлен полный обзор доски при запуске на мобильных экранах. Доступны три стиля фигур и четыре темы интерфейса.</p><p>Настройки сохраняются между запусками.</p><button class="primary" data-a="back">Назад</button>', {back:draw}),
+      patch: () => openModal('<h2>GRAND CHESS 1.6.5</h2><p>Восстановлена стабильная векторная отрисовка фигур; пиксельный рендер временно отключён.</p><p>Добавлен полный обзор доски при запуске на мобильных экранах. Доступны три стиля фигур и четыре темы интерфейса.</p><p>Настройки сохраняются между запусками.</p><button class="primary" data-a="back">Назад</button>', {back:draw}),
       update: checkAppUpdate,
       sound: () => { state.settings.sound = !state.settings.sound; unlockAudio(); changed(); },
       anim: () => { state.settings.animations = !state.settings.animations; changed(); },

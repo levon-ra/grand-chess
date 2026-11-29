@@ -920,7 +920,7 @@ const LETTER = ['', 'п', 'Пд', 'Ар', 'Щ', 'Кв', 'Кп', 'Шт', 'Ду', 
 function drawPieceVector(g,v,x,y,size,used){
   const t=Math.abs(v), white=v>0, cx=x+size*.5, baseY=y+size*.88;
   if(size<7)return;
-  const style=(typeof state!=='undefined'&&state.settings&&state.settings.pieceStyle)||'classic';
+  const style=(typeof state!=='undefined'&&state&&state.settings&&state.settings.pieceStyle)||'classic';
   const palettes={
     classic: white?['#f5e8ca','#c9ad7d','#705334','#e7c36e']:['#c5d0dc','#71859a','#26384b','#8fc5e8'],
     fantasy: white?['#eee1c4','#a88a60','#493526','#c7a15c']:['#c8d3df','#62758d','#172536','#83b9d8'],
@@ -1009,7 +1009,7 @@ function drawPieceVector(g,v,x,y,size,used){
   }
   // Никаких буквенных меток: специализация читается по силуэту и оружию.
   // Разные наборы получают собственные аккуратные акценты на броне и постаменте.
-  const styleNow=(typeof state!=='undefined'&&state.settings&&state.settings.pieceStyle)||'classic';
+  const styleNow=(typeof state!=='undefined'&&state&&state.settings&&state.settings.pieceStyle)||'classic';
   if(styleNow==='fantasy'){
     g.fillStyle=white?'#d0ad70':'#78a9c7';
     for(const px of [25,75]){g.fillRect(px-1.5,82,3,3);g.fillRect(px-1,87,2,2);}
@@ -1030,21 +1030,34 @@ function drawPieceVector(g,v,x,y,size,used){
 // затем уменьшаем с nearest-neighbour. Это даёт ровные пиксельные края без шума.
 const PIECE_SPRITES = new Map();
 function drawPiece(g,v,x,y,size,used){
-  const t=Math.abs(v), white=v>0, style=(state.settings&&state.settings.pieceStyle)||'classic';
-  if(size<7)return;
+  // Defensive startup-safe wrapper: render may be requested before global state initializes.
+  if(!g || !Number.isFinite(v) || !Number.isFinite(size) || size<7) return;
+  const t=Math.abs(v), white=v>0;
+  const style=(typeof state!=='undefined' && state && state.settings && state.settings.pieceStyle) || 'classic';
   const key=[t,white?1:0,style,used?1:0].join(':');
   let sprite=PIECE_SPRITES.get(key);
   if(!sprite){
-    const c=document.createElement('canvas'); c.width=88; c.height=88;
-    const cg=c.getContext('2d'); cg.imageSmoothingEnabled=true;
-    drawPieceVector(cg,v,0,0,88,used);
-    // Slightly restrained contrast keeps tiny details readable instead of noisy.
-    sprite=c; PIECE_SPRITES.set(key,sprite);
-    if(PIECE_SPRITES.size>180) PIECE_SPRITES.delete(PIECE_SPRITES.keys().next().value);
+    try {
+      const c=document.createElement('canvas'); c.width=88; c.height=88;
+      const cg=c.getContext('2d');
+      if(!cg){ drawPieceVector(g,v,x,y,size,used); return; }
+      cg.imageSmoothingEnabled=true;
+      drawPieceVector(cg,v,0,0,88,used);
+      sprite=c; PIECE_SPRITES.set(key,sprite);
+      if(PIECE_SPRITES.size>180) PIECE_SPRITES.delete(PIECE_SPRITES.keys().next().value);
+    } catch(err) {
+      // If offscreen canvas creation fails, use direct vector rendering so the board survives.
+      drawPieceVector(g,v,x,y,size,used); return;
+    }
   }
-  g.save(); g.imageSmoothingEnabled=false;
-  const inset=size*.035; g.drawImage(sprite,x+inset,y+inset,size-inset*2,size-inset*2);
-  g.restore();
+  try {
+    g.save(); g.imageSmoothingEnabled=false;
+    const inset=size*.035; g.drawImage(sprite,x+inset,y+inset,size-inset*2,size-inset*2);
+    g.restore();
+  } catch(err) {
+    try { g.restore(); } catch(_) {}
+    drawPieceVector(g,v,x,y,size,used);
+  }
 }
 
 /* ---------- Камера. cx, cy — точка доски (в клетках) в центре экрана ---------- */
@@ -1510,7 +1523,7 @@ const RULES = [null,
   'По прямой и диагонали на любое расстояние.',
   'На 1 в любую сторону. Рокировка: на 3 клетки к ладье. Выстрелом не уничтожается.'];
 
-const state = {
+var state = {
   side: WHITE, level: 'medium',
   settings: { sound: true, animations: true, auras: 'selected', minimap: true, followAI: false, boardTheme: 'classic', pieceStyle: 'classic', uiTheme: 'medieval', armyLayout: 'standard', sidePassages: false },
   // side-passage flag is mirrored globally because geometry is initialized before state.
